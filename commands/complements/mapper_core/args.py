@@ -1,7 +1,7 @@
 """Parsing comum dos comandos do mapper.
 
-Um único lugar para ``--config``, ``--yes``/``--dry-run``/``--no-clipboard`` e
-parâmetros de tarefa. O formato é o mesmo dos packs: ``--chave valor`` ou
+Um único lugar para ``--config``, ``--project``, ``--yes``/``--dry-run``/``--no-clipboard``
+e parâmetros de tarefa. O formato é o mesmo dos packs: ``--chave valor`` ou
 ``--chave=valor``, kebab-case na CLI e snake_case no dict.
 """
 
@@ -12,26 +12,44 @@ from core.packs.args import ArgError, normalize
 GLOBAL_FLAGS = ("yes", "dry_run", "no_clipboard")
 
 
-def extract_config(argv: list[str]) -> tuple[str | None, list[str]]:
-    """Remove e devolve ``--config CAMINHO`` de ``argv``."""
+def _extract_option(argv: list[str], name: str) -> tuple[str | None, list[str]]:
+    """Remove e devolve ``--<name> VALOR`` (ou ``--<name>=VALOR``) de ``argv``."""
     args = list(argv)
-    path = None
+    value = None
+    flag = f"--{name}"
     index = 0
 
     while index < len(args):
         item = args[index]
-        if item == "--config":
+        if item == flag:
             if index + 1 < len(args):
-                path = args[index + 1]
+                value = args[index + 1]
                 del args[index : index + 2]
                 continue
-        elif item.startswith("--config="):
-            path = item.split("=", 1)[1]
+        elif item.startswith(flag + "="):
+            value = item.split("=", 1)[1]
             del args[index]
             continue
         index += 1
 
-    return path, args
+    return value, args
+
+
+def extract_config(argv: list[str]) -> tuple[str | None, list[str]]:
+    """Remove e devolve ``--config CAMINHO`` de ``argv``."""
+    return _extract_option(argv, "config")
+
+
+def extract_project(argv: list[str]) -> tuple[str | None, list[str]]:
+    """Remove e devolve ``--project NOME`` de ``argv``."""
+    return _extract_option(argv, "project")
+
+
+def extract_globals(argv: list[str]) -> tuple[str | None, str | None, list[str]]:
+    """``--config`` e ``--project`` em uma passada: ``(config, project, resto)``."""
+    config_path, rest = extract_config(argv)
+    project, rest = extract_project(rest)
+    return config_path, project, rest
 
 
 def parse_run_args(argv: list[str]) -> tuple[str | None, dict, dict]:

@@ -31,3 +31,26 @@ def test_only_notes_falls_back_to_skeleton(tmp_path):
     tasks, _log, _repo = hooks._settings(_config(tmp_path, ["notes:stale"]))
 
     assert tasks == ["code:skeleton"]
+
+
+def test_hook_script_passes_the_project(tmp_path):
+    script = hooks._build_script(
+        ["code:skeleton"],
+        "python",
+        "crivonansky.py",
+        "cfg.json",
+        "log.txt",
+        project="cli",
+    )
+
+    assert 'PROJECT="cli"' in script
+    assert '--project "$PROJECT"' in script
+
+
+def test_hook_script_without_projects_stays_flat():
+    script = hooks._build_script(
+        ["code:skeleton"], "python", "crivonansky.py", "cfg.json", "log.txt"
+    )
+
+    assert "PROJECT" not in script
+    assert "--project" not in script

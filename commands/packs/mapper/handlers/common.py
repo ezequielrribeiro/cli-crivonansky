@@ -13,15 +13,20 @@ def _config(args) -> str | None:
     return args.get("config")
 
 
+def _project(args) -> str | None:
+    """``--project`` (projeto de ``mapper.projects``) ou ``None``."""
+    return args.get("project")
+
+
 # ---------------------------------------------------------------------------
 # `run` (passthrough)
 # ---------------------------------------------------------------------------
 def run_task(pack, argv):
     from commands.complements.mapper_core import commands
-    from commands.complements.mapper_core.args import extract_config, parse_run_args
+    from commands.complements.mapper_core.args import extract_globals, parse_run_args
     from core.packs.args import ArgError
 
-    config_path, rest = extract_config(list(argv))
+    config_path, project, rest = extract_globals(list(argv))
     try:
         task, params, flags = parse_run_args(rest)
     except ArgError as exc:
@@ -39,6 +44,7 @@ def run_task(pack, argv):
         yes=flags["yes"],
         dry_run=flags["dry_run"],
         no_clipboard=flags["no_clipboard"],
+        project=project,
     )
 
 
@@ -48,7 +54,7 @@ def run_task(pack, argv):
 def list_tasks(pack, args):
     from commands.complements.mapper_core import commands
 
-    return commands.list_tasks(pack.manifest.NAME, _config(args))
+    return commands.list_tasks(pack.manifest.NAME, _config(args), _project(args))
 
 
 def render_prompt(pack, args):
@@ -58,4 +64,5 @@ def render_prompt(pack, args):
         pack.manifest.NAME,
         _config(args),
         no_clipboard=args.get("no_clipboard", False),
+        project=_project(args),
     )

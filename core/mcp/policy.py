@@ -86,7 +86,16 @@ BUILTIN = {
     },
     "/mapper": {
         "default": "write",
-        "read_when": [*_READ_RUNS, "tasks", "prompt", "runs", "config", "ask", "hooks status"],
+        "read_when": [
+            *_READ_RUNS,
+            "tasks",
+            "projects",
+            "prompt",
+            "runs",
+            "config",
+            "ask",
+            "hooks status",
+        ],
     },
     "/rag": {
         "default": "write",

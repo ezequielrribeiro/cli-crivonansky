@@ -5,6 +5,7 @@ from __future__ import annotations
 from commands.complements.mapper_core.pack_manifest import (
     CONFIG_OPTION,
     NO_CLIPBOARD_OPTION,
+    PROJECT_OPTION,
     MapperPackManifest,
 )
 from core.packs.args import Action, Option
@@ -65,6 +66,7 @@ PACK = MapperPackManifest(
                 Option("check-only", type="bool", help="Só valida pré-requisitos"),
                 Option("python", metavar="caminho", help="Interpretador do venv"),
                 CONFIG_OPTION,
+                PROJECT_OPTION,
             ),
         ),
         "prepare": SubCommand(
@@ -74,12 +76,19 @@ PACK = MapperPackManifest(
             options=(
                 Option("full", type="bool", help="Força a coleta completa"),
                 CONFIG_OPTION,
+                PROJECT_OPTION,
             ),
         ),
         "config": SubCommand(
             "",
             f"{_HANDLERS}.lifecycle:config",
             "Mostra caminhos, ferramentas e perfil de stack",
+            options=(CONFIG_OPTION, PROJECT_OPTION),
+        ),
+        "projects": SubCommand(
+            "",
+            f"{_HANDLERS}.lifecycle:projects",
+            "Lista os projetos declarados em mapper.projects",
             options=(CONFIG_OPTION,),
         ),
         "ask": SubCommand(
@@ -96,6 +105,7 @@ PACK = MapperPackManifest(
                 Option("budget", type="int", metavar="tokens"),
                 NO_CLIPBOARD_OPTION,
                 CONFIG_OPTION,
+                PROJECT_OPTION,
             ),
         ),
         "hooks": SubCommand(
@@ -107,7 +117,7 @@ PACK = MapperPackManifest(
                 Action("uninstall", "Remove os hooks"),
                 Action("status", "Mostra o estado dos hooks"),
             ),
-            options=(CONFIG_OPTION,),
+            options=(CONFIG_OPTION, PROJECT_OPTION),
             default_action="status",
         ),
         "run": SubCommand(
@@ -120,13 +130,13 @@ PACK = MapperPackManifest(
             "",
             f"{_HANDLERS}.common:list_tasks",
             description="Lista as tarefas do pack e as de core",
-            options=(CONFIG_OPTION,),
+            options=(CONFIG_OPTION, PROJECT_OPTION),
         ),
         "prompt": SubCommand(
             "",
             f"{_HANDLERS}.common:render_prompt",
             description="Prompt do pack para o LLM",
-            options=(NO_CLIPBOARD_OPTION, CONFIG_OPTION),
+            options=(NO_CLIPBOARD_OPTION, CONFIG_OPTION, PROJECT_OPTION),
         ),
     },
 )

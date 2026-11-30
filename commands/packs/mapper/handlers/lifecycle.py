@@ -24,6 +24,8 @@ def install(pack, args):
             skip_docker=args.get("skip_docker", False),
             check_only=args.get("check_only", False),
             python_exe=args.get("python"),
+            config_path_arg=args.get("config"),
+            project=args.get("project"),
         )
     )
 
@@ -35,6 +37,7 @@ def prepare(pack, args):
         ops.prepare(
             full=args.get("full", False),
             config_path_arg=args.get("config"),
+            project=args.get("project"),
         )
     )
 
@@ -42,7 +45,13 @@ def prepare(pack, args):
 def config(pack, args):
     from commands.complements.mapper import ops
 
-    info = ops.config_info(args.get("config"))
+    info = ops.config_info(args.get("config"), args.get("project"))
     for key, value in info.items():
         print(f"{key}: {value}")
     return True, info
+
+
+def projects(pack, args):
+    from commands.complements.mapper import ops
+
+    return _op(ops.projects(args.get("config")))

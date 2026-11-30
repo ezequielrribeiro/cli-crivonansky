@@ -63,8 +63,11 @@ class MapperEngine:
         sinks: list[str] | None = None,
         config: dict | None = None,
         pack: str | None = None,
+        project: str | None = None,
     ):
-        self.config = config if config is not None else load_config(config_path)
+        self.config = (
+            config if config is not None else load_config(config_path, project)
+        )
         self.workspace = get_workspace(self.config)
         self.output = get_output(self.config)
         self.pack = pack

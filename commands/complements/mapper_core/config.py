@@ -1,15 +1,27 @@
 """Carregamento e acesso à configuração do mapper.
 
-Precedência: ``--config`` → ``MAPPER_CONFIG``/``MAPPER_CONFIG`` → seção ``mapper``
-(ou ``mapper`` legada) do ``crivonansky.json`` + overlay → ``workspace/mapper.yaml``
-(ou ``mapper.yaml`` legado). O ``--config`` continua aceitando YAML para instalações
+Precedência: ``--config`` → ``MAPPER_CONFIG`` → seção ``mapper`` (ou ``harness``
+legada) do ``crivonansky.json`` + overlay → ``workspace/mapper.yaml`` (ou
+``mapper.yaml`` legado). O ``--config`` continua aceitando YAML para instalações
 antigas.
+
+**Vários projetos**: a seção pode declarar ``projects`` (nome → bloco) e
+``default``. O projeto efetivo vem de ``--project`` → ``MAPPER_PROJECT`` →
+``default``; o bloco do projeto é mesclado sobre a base da seção e o workspace
+padrão vira ``<workspace base>/<slug do projeto>``. Sem ``projects``, a seção
+plana continua valendo (um único projeto).
 """
 
+import copy
 import json
 import os
+import re
 
 from .paths import MAPPER_HOME, WORKSPACE
+
+# Variável de ambiente com o projeto efetivo (os hooks gravam ``--project``).
+PROJECT_ENV = "MAPPER_PROJECT"
+DEFAULT_PROJECT = "default"
 
 # Raiz do plugin (commands/complements/mapper), onde vivem venv/workspace.
 PLUGIN_ROOT = str(MAPPER_HOME)
@@ -136,7 +148,8 @@ def _is_root_config(path: str) -> bool:
         return False
 
 
-def load_config(path: str | None = None) -> dict:
+def _load_section(path: str | None = None) -> dict:
+    """Seção ``mapper`` crua (sem resolver o projeto)."""
     if path:
         if not os.path.isfile(path):
             raise ConfigError(f"configuração não encontrada: {path}")
@@ -166,6 +179,96 @@ def load_config(path: str | None = None) -> dict:
         "configuração do mapper não encontrada. Rode '/mapper install' ou "
         "defina a seção 'mapper' no crivonansky.json (ou MAPPER_CONFIG)."
     )
+
+
+# ---------------------------------------------------------------------------
+# Projetos
+# ---------------------------------------------------------------------------
+def _deep_merge(base: dict, overlay: dict) -> dict:
+    """Merge profundo; escalares/listas do ``overlay`` vencem."""
+    result = copy.deepcopy(base)
+    for key, value in overlay.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = _deep_merge(result[key], value)
+        else:
+            result[key] = copy.deepcopy(value)
+    return result
+
+
+def project_slug(name: str) -> str:
+    """Nome do projeto como pasta (``Minha Locadora`` -> ``minha-locadora``)."""
+    slug = re.sub(r"[^a-z0-9_-]+", "-", str(name or "").strip().lower())
+    slug = re.sub(r"-{2,}", "-", slug).strip("-_")
+    return slug or DEFAULT_PROJECT
+
+
+def project_names(config: dict | None) -> list[str]:
+    """Nomes declarados em ``projects`` (seção crua; vazia na config efetiva)."""
+    projects = (config or {}).get("projects")
+    return sorted(str(name) for name in projects) if isinstance(projects, dict) else []
+
+
+def _default_project_workspace(section: dict, name: str) -> str:
+    base = section.get("workspace") or str(WORKSPACE)
+    return f"{str(base).rstrip('/\\')}/{project_slug(name)}"
+
+
+def _apply_project(section: dict, project: str | None = None) -> dict:
+    """Config efetiva do projeto (``--project`` → env → ``default``)."""
+    projects = section.get("projects")
+    if not isinstance(projects, dict) or not projects:
+        data = dict(section)
+        data.pop("default", None)
+        return data
+
+    names = project_names(section)
+    available = ", ".join(names)
+    chosen = project or _env(PROJECT_ENV) or section.get("default")
+    if not chosen:
+        raise ConfigError(
+            "a seção 'mapper' declara vários projetos; informe --project NOME "
+            f"(disponíveis: {available}) ou defina 'default'"
+        )
+    chosen = str(chosen)
+    if chosen not in projects:
+        raise ConfigError(f"projeto desconhecido: {chosen} (disponíveis: {available})")
+
+    entry = projects[chosen] if isinstance(projects[chosen], dict) else {}
+    base = {key: value for key, value in section.items() if key != "projects"}
+    base.pop("default", None)
+    data = _deep_merge(base, entry)
+    data["_project"] = chosen
+    # Sem workspace explícito, cada projeto ganha <workspace base>/<slug>.
+    if not entry.get("workspace"):
+        data["workspace"] = _default_project_workspace(section, chosen)
+    return data
+
+
+def project_overview(path: str | None = None) -> dict:
+    """Resumo dos projetos declarados (base + overlay), sem escolher um."""
+    section = _load_section(path)
+    projects = section.get("projects")
+    projects = projects if isinstance(projects, dict) else {}
+    default = section.get("default") or (DEFAULT_PROJECT if not projects else "")
+    return {
+        "path": section.get("_path"),
+        "default": str(default),
+        "projects": {
+            name: {
+                "workspace": entry.get("workspace")
+                or _default_project_workspace(section, name),
+                "repo_path": (entry.get("legacy") or {}).get("repo_path"),
+                "stack": (entry.get("legacy") or {}).get("stack"),
+            }
+            for name, entry in sorted(projects.items())
+            if isinstance(entry, dict)
+        },
+    }
+
+
+def load_config(path: str | None = None, project: str | None = None) -> dict:
+    """Config efetiva: seção carregada + projeto resolvido (se houver)."""
+    return _apply_project(_load_section(path), project)
 
 
 def _base_dir(config: dict) -> str:

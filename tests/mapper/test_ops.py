@@ -81,6 +81,10 @@ def test_install_calls_plugin_installer(tmp_path, monkeypatch):
     monkeypatch.setattr(ops, "PLUGIN_ROOT", plugin)
     monkeypatch.setattr(ops, "run_process", fake_run)
     monkeypatch.setattr(ops, "write_default_config", fake_write)
+    # Isola do overlay local da máquina (que pode declarar mapper.projects).
+    monkeypatch.setattr(
+        ops, "resolve_config", lambda *a, **k: str(tmp_path / "sem-config.json")
+    )
 
     result = ops.install(force=True)
 
@@ -106,6 +110,9 @@ def test_install_passes_python_override_and_stream(tmp_path, monkeypatch):
     monkeypatch.setattr(ops, "PLUGIN_ROOT", plugin)
     monkeypatch.setattr(ops, "run_process", fake_run)
     monkeypatch.setattr(ops, "write_default_config", lambda root, force=False: Path(root) / "workspace" / "mapper.yaml")
+    monkeypatch.setattr(
+        ops, "resolve_config", lambda *a, **k: str(tmp_path / "sem-config.json")
+    )
 
     result = ops.install(python_exe=r"C:\Python314\python.exe")
 
@@ -130,7 +137,7 @@ def test_prepare_indexes_skeleton_before_links(monkeypatch):
     monkeypatch.setattr(ops, "ensure_config", lambda *args, **kwargs: "cfg")
     monkeypatch.setattr(ops, "_set_db_env", lambda *args, **kwargs: None)
 
-    def fake_task(config, task, params=None):
+    def fake_task(config, task, params=None, project=None):
         tasks.append(task)
         return TaskResult(True, f"{task} ok")
 
@@ -177,7 +184,56 @@ def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
     assert ".java" in info["extensions"]
     assert info["skeleton"] == "3 arquivo(s), 7 símbolo(s)"
     assert info["skeleton_stack"] == "java-oracle"
+    assert info["project"] == "default"
+    assert "seção plana" in info["projects"]
     assert "capabilities" not in info
+
+
+def test_projects_lists_the_declared_ones(tmp_path):
+    import json
+
+    path = tmp_path / "cfg.json"
+    path.write_text(
+        json.dumps(
+            {
+                "mapper": {
+                    "workspace": "ws",
+                    "default": "cli",
+                    "projects": {
+                        "cli": {"legacy": {"repo_path": "repo-cli", "stack": "python"}}
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = ops.projects(str(path))
+
+    assert result.success is True
+    assert "1 projeto(s)" in result.summary
+    assert "* cli: repo-cli" in result.details
+    assert "workspace:" in result.details
+
+
+def test_write_config_preserves_declared_projects(tmp_path, monkeypatch):
+    import json
+
+    base = tmp_path / "crivonansky.json"
+    base.write_text(
+        json.dumps({"mapper": {"workspace": "ws", "projects": {"cli": {}}}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(base))
+    monkeypatch.setattr(ops, "resolve_config", lambda *a, **k: str(base))
+
+    target, note = ops._write_config(project="cli")
+
+    assert target == str(base)
+    assert "preservada" in note
+    assert json.loads(base.read_text(encoding="utf-8"))["mapper"]["projects"] == {
+        "cli": {}
+    }
 
 
 def test_fixture_lifecycle_is_not_in_ops():

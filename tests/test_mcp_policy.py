@@ -19,6 +19,8 @@ def test_builtin_reads_and_writes():
     assert classify("/mapper", ["prepare"], {}).intent == "write"
     assert classify("/mapper", ["run", "audit:removal"], {}).intent == "write"
     assert classify("/mapper", ["run", "code:brief"], {}).intent == "read"
+    assert classify("/mapper", ["projects"], {}).intent == "read"
+    assert classify("/mapper", ["config", "--project", "cli"], {}).intent == "read"
     assert classify("/rag", ["list"], {}).intent == "read"
     assert classify("/rag", ["search", "--query", "x"], {}).intent == "read"
     assert classify("/rag", ["serve", "status"], {}).intent == "read"

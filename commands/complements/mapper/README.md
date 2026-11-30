@@ -145,6 +145,47 @@ porque é ele que resolve o símbolo (função/método) de cada ocorrência de S
 O `prepare` define `MAPPER_DB_USER=rotacar_read` / `MAPPER_DB_PASSWORD=readpass` se
 não existirem (credenciais da fixture).
 
+## Vários projetos
+
+A seção `mapper` pode declarar **vários projetos**. O bloco de cada projeto é
+mesclado sobre a base da seção (o que não for sobrescrito é herdado: `tools`,
+`output`, `policy`, `hooks`, ...) e o workspace padrão passa a ser
+`<workspace base>/<slug do projeto>`.
+
+```jsonc
+"mapper": {
+  "default": "locadora",
+  "workspace": "commands/complements/mapper/workspace",   // base dos projetos
+  "tools": { "python": ".../.venv/Scripts/python.exe", "rg": "rg" },
+  "projects": {
+    "locadora": { "legacy": { "stack": "php-mysql", "repo_path": "C:/sistemas/locadora" } },
+    "cli":      { "workspace": "workspace/cli",
+                  "legacy": { "stack": "python", "repo_path": "C:/projetos/cli-crivonansky" } }
+  }
+}
+```
+
+Resolução do projeto efetivo: `--project NOME` → `MAPPER_PROJECT` → `default`. Sem
+`projects`, a seção plana continua valendo como um projeto só (compatibilidade).
+Workspace explícito no projeto vence a derivação por slug; o slug remove
+pontuação e barras (`Minha Locadora` → `minha-locadora`), então o nome nunca
+escapa do workspace base.
+
+```text
+/mapper projects                          # lista nome, repo, stack e workspace
+/mapper config --project cli              # caminhos/perfil do projeto
+/mapper prepare --project locadora        # cada projeto tem seu knowledge/
+/mapper run code:search --pattern "x" --project cli
+/mapper hooks install --project cli       # hook grava --project no script
+```
+
+O que é **global** (herdado pela base): `tools`, `output`, `policy`, `graph`,
+`hooks` (exceto `log`, que segue o workspace do projeto). O que é **por projeto**:
+`legacy.*` (`repo_path`, banco, `schema_dump`, `exclude`), `workspace` e
+`plugins.mapper.enabled`. `knowledge/`, `runs/` e `graph.sqlite` ficam sob o
+workspace do projeto, então frescor (`knowledge:verify`) e store não se
+misturam.
+
 ## Uso do contrato
 
 ```text
@@ -152,12 +193,13 @@ não existirem (credenciais da fixture).
 /mapper ask --question "<pergunta>" [--context map,brief,skeleton,db,code[,rag:<fonte>]
 /mapper prompt
 /mapper tasks
+/mapper projects
 /mapper hooks install|uninstall|status
 /mapper run env:check
 ```
 
-Opção global: `--config CAMINHO` (ou a variável `MAPPER_CONFIG`; `HARNESS_CONFIG`
-continua aceita como fallback legado).
+Opções globais: `--config CAMINHO` (ou a variável `MAPPER_CONFIG`; `HARNESS_CONFIG`
+continua aceita como fallback legado) e `--project NOME` (ou `MAPPER_PROJECT`).
 
 ### `run`
 
@@ -196,6 +238,7 @@ segue o mesmo pipeline das demais tarefas (bloco `crivonansky-result` impresso e
 - `tasks`: lista `tarefa`, `intent` (`read`/`write`) e descrição.
 - `hooks install|uninstall|status`: instala/remove hooks `post-commit` e `post-merge` no
   repositório legado. O padrão é `code:skeleton` (incremental); ajuste `hooks.tasks`.
+  Com `mapper.projects`, o script gerado carrega o `--project` do projeto efetivo.
 - `run env:check`: verifica git, Docker, workspace e `tools.*`. Docker é aviso, não falha:
   o mapeamento funciona sem ele.
 

@@ -17,6 +17,9 @@ from core.packs.manifest import PackManifest
 HANDLERS = "commands.packs.mapper.handlers"
 
 CONFIG_OPTION = Option("config", metavar="caminho", help="Configuração alternativa")
+PROJECT_OPTION = Option(
+    "project", metavar="nome", help="Projeto da seção mapper.projects"
+)
 YES_OPTION = Option("yes", type="bool", help="Aprova escritas sem perguntar")
 DRY_RUN_OPTION = Option("dry-run", type="bool", help="Simula sem executar")
 NO_CLIPBOARD_OPTION = Option("no-clipboard", type="bool", help="Não copia o resultado")

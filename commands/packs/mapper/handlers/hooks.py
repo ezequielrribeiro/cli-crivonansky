@@ -8,7 +8,11 @@ def run(pack, args):
     from commands.complements.mapper_core.engine import MapperEngine
 
     action = args.action or "status"
-    engine = MapperEngine(config_path=args.get("config"), interactive=False)
+    engine = MapperEngine(
+        config_path=args.get("config"),
+        interactive=False,
+        project=args.get("project"),
+    )
 
     if action == "install":
         installed = hooks.install(engine.config)

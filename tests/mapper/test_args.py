@@ -2,7 +2,12 @@
 
 import pytest
 
-from commands.complements.mapper_core.args import extract_config, parse_run_args
+from commands.complements.mapper_core.args import (
+    extract_config,
+    extract_globals,
+    extract_project,
+    parse_run_args,
+)
 from core.packs.args import ArgError
 
 
@@ -61,3 +66,23 @@ def test_extract_config_both_forms():
     path, args = extract_config(["--config=x.yaml", "run"])
     assert path == "x.yaml"
     assert args == ["run"]
+
+
+def test_extract_project_both_forms():
+    project, args = extract_project(["--project", "cli", "run", "code:skeleton"])
+    assert project == "cli"
+    assert args == ["run", "code:skeleton"]
+
+    project, args = extract_project(["--project=locadora", "run"])
+    assert project == "locadora"
+    assert args == ["run"]
+
+
+def test_extract_globals_keeps_the_rest_intact():
+    config_path, project, rest = extract_globals(
+        ["code:skeleton", "--project", "cli", "--config", "cfg.json", "--level", "map"]
+    )
+
+    assert config_path == "cfg.json"
+    assert project == "cli"
+    assert rest == ["code:skeleton", "--level", "map"]

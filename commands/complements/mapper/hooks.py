@@ -35,6 +35,7 @@ def _build_script(
     crivo_path: str,
     config_path: str,
     log_path: str,
+    project: str | None = None,
 ) -> str:
     lines = [
         "#!/bin/sh",
@@ -42,13 +43,19 @@ def _build_script(
         f'PYTHON="{_q(python_exe)}"',
         f'CRIVO="{_q(crivo_path)}"',
         f'CONFIG="{_q(config_path)}"',
+    ]
+    if project:
+        lines.append(f'PROJECT="{_q(project)}"')
+    lines += [
         f'LOG="{_q(log_path)}"',
         'mkdir -p "$(dirname "$LOG")"',
         "(",
     ]
+    project_arg = ' --project "$PROJECT"' if project else ""
     for task in tasks:
         lines.append(
-            f'  "$PYTHON" "$CRIVO" mapper run "{task}" --config "$CONFIG" >> "$LOG" 2>&1'
+            f'  "$PYTHON" "$CRIVO" mapper run "{task}" --config "$CONFIG"'
+            f'{project_arg} >> "$LOG" 2>&1'
         )
     lines.append(") &")
     return "\n".join(lines) + "\n"
@@ -87,7 +94,14 @@ def install(config: dict) -> list[str]:
     crivo_path = os.path.join(PROJECT_ROOT, "crivonansky.py")
     config_path = config.get("_path") or os.path.join(get_workspace(config), "mapper.yaml")
 
-    script = _build_script(tasks, python_exe, crivo_path, config_path, log)
+    script = _build_script(
+        tasks,
+        python_exe,
+        crivo_path,
+        config_path,
+        log,
+        project=config.get("_project") or None,
+    )
     installed = []
 
     for name in HOOK_NAMES:

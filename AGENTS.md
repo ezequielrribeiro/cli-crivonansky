@@ -79,23 +79,29 @@ Code navigation is **JIT** (`code:search`/`read`/`outline`/`symbol` over a light
 Lifecycle subcommands:
 
 ```text
-/mapper install [--force] [--skip-docker] [--check-only] [--python CAMINHO]
-/mapper prepare [--full]
-/mapper config
+/mapper install [--force] [--skip-docker] [--check-only] [--python CAMINHO] [--config CAMINHO] [--project NOME]
+/mapper prepare [--full] [--config CAMINHO] [--project NOME]
+/mapper config [--config CAMINHO] [--project NOME]
+/mapper projects [--config CAMINHO]
 ```
 
 Contract subcommands:
 
 ```text
-/mapper run <task> [--chave valor ...] [--yes] [--dry-run]
-/mapper ask --question "pergunta" [--context map,brief,skeleton,db,code[,rag:<fonte>]] [--budget TOKENS]
+/mapper run <task> [--chave valor ...] [--yes] [--dry-run] [--config CAMINHO] [--project NOME]
+/mapper ask --question "pergunta" [--context map,brief,skeleton,db,code[,rag:<fonte>]] [--budget TOKENS] [--project NOME]
 /mapper prompt | tasks | run env:check
-/mapper hooks install|uninstall|status
+/mapper hooks install|uninstall|status [--project NOME]
 ```
 
 Notes:
 
 - Só `/mapper` é registrado; não há capacidades nem `--capability`.
+- **Vários projetos**: `mapper.projects` (nome → bloco) + `default`; o projeto efetivo vem
+  de `--project` → `MAPPER_PROJECT` → `default`, o bloco é mesclado sobre a base da seção e
+  o workspace padrão vira `<workspace base>/<slug>`. Sem `projects`, a seção plana continua
+  valendo (um projeto). `knowledge/`, `runs/` e `graph.sqlite` seguem o workspace do projeto;
+  `/mapper projects` lista o que está declarado e os hooks gravam `--project` no script.
 - `prepare` runs `db:snapshot` → `code:skeleton` → `db:links`. The skeleton must run
   before `db:links` so the `symbol` field of the links can be resolved. O banco vem de
   `legacy.schema_dump` ou de um MySQL já no ar; o pack não sobe/derruba contêineres.

@@ -15,6 +15,7 @@ def run(pack, args):
         args.get("budget"),
         args.get("no_clipboard", False),
         registry=registry,
+        project=args.get("project"),
     )
 
 
@@ -26,6 +27,7 @@ def ask(
     no_clipboard=False,
     *,
     registry=None,
+    project=None,
 ):
     from commands.complements.mapper import asking, briefing, manifest
     from commands.complements.mapper_core import redact
@@ -33,7 +35,7 @@ def ask(
     from commands.complements.mapper_core.engine import MapperEngine
     from commands.complements.mapper_core.task_types import TaskContext
 
-    engine = MapperEngine(config_path=config_path, interactive=True)
+    engine = MapperEngine(config_path=config_path, interactive=True, project=project)
     output_cfg = engine.config.get("output") or {}
     context = context or str(output_cfg.get("ask_context") or asking.DEFAULT_CONTEXT)
     if budget is None and output_cfg.get("ask_budget"):
