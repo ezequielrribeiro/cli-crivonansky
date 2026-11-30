@@ -25,12 +25,23 @@ def test_default_profile_matches_php_mysql_behavior():
 def test_builtin_profiles_are_registered():
     assert set(STACK_PROFILES) == {
         "php-mysql",
+        "python",
         "java-oracle",
         "dotnet-sqlserver",
         "ruby-postgres",
         "node-postgres",
         "custom",
     }
+
+
+def test_python_profile():
+    profile = resolve_profile({"legacy": {"stack": "python"}})
+
+    assert profile.code_extensions == frozenset({".py"})
+    assert profile.sql_extensions == frozenset({".py"})
+    assert profile.languages[".py"] == "python"
+    assert profile.definition_kinds["python"]["class_definition"] == "class"
+    assert profile.db_dialect == "sqlite"
 
 
 def test_java_profile():

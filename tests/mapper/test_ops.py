@@ -166,6 +166,8 @@ def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
     )
 
     monkeypatch.setattr(ops, "PLUGIN_ROOT", plugin)
+    # Isola do overlay local da máquina (crivonansky.local.json pode ter mapper).
+    monkeypatch.setattr(ops, "resolve_config", lambda *args, **kwargs: str(config))
 
     info = ops.config_info()
 

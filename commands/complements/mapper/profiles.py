@@ -244,6 +244,17 @@ NODE_POSTGRES = StackProfile(
     db_dialect="postgres",
 )
 
+PYTHON = StackProfile(
+    name="python",
+    label="Python",
+    code_extensions=frozenset({".py"}),
+    sql_extensions=frozenset({".py"}),
+    languages={".py": "python"},
+    definition_kinds=_kinds("python"),
+    import_patterns=_imports("python"),
+    db_dialect="sqlite",
+)
+
 CUSTOM = StackProfile(
     name="custom",
     label="custom",
@@ -257,7 +268,15 @@ CUSTOM = StackProfile(
 
 STACK_PROFILES = {
     profile.name: profile
-    for profile in (PHP_MYSQL, JAVA_ORACLE, DOTNET_SQLSERVER, RUBY_POSTGRES, NODE_POSTGRES, CUSTOM)
+    for profile in (
+        PHP_MYSQL,
+        PYTHON,
+        JAVA_ORACLE,
+        DOTNET_SQLSERVER,
+        RUBY_POSTGRES,
+        NODE_POSTGRES,
+        CUSTOM,
+    )
 }
 
 
