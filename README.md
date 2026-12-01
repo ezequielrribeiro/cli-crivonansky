@@ -50,8 +50,8 @@ HTTP (stdlib) e o backend `local-rag-system` mantém venv próprio.
 
 A versão publicada está em
 [github.com/ezequielrribeiro/cli-crivonansky/releases](https://github.com/ezequielrribeiro/cli-crivonansky/releases):
-pacote portátil, `Crivonansky.exe`, wheel/sdist do núcleo, wheel + `.crivopack` de
-cada pack e `SHA256SUMS`.
+pacote portátil, `Crivonansky.exe`, wheel/sdist do núcleo, os 9 `.crivopack` (os
+packs não são publicados em pip) e `SHA256SUMS`.
 
 `python scripts/release.py --clean --exe --portable` monta a mesma matriz em `dist/`;
 o workflow de release publica em tags `v*`. Guia completo (download, instalação,

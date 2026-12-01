@@ -1,4 +1,8 @@
-"""Monta a release: núcleo, packs, .crivopack, exe opcional e SHA256SUMS."""
+"""Monta a release: núcleo, .crivopack dos packs, exe opcional e SHA256SUMS.
+
+Os packs NÃO são distribuídos em pip: o único formato publicado é o ``.crivopack``
+(instalado por ``/pack install``, sem pip). O núcleo continua com wheel + sdist.
+"""
 
 from __future__ import annotations
 
@@ -30,22 +34,16 @@ def build_core(python: str, dest: Path) -> None:
     _run([python, "-m", "build", "--outdir", str(dest)], ROOT)
 
 
-def build_packs(python: str, dest: Path) -> list[Path]:
-    artifacts: list[Path] = []
+def build_packs(dest: Path) -> None:
+    """Gera somente os ``.crivopack`` (packs não são publicados em pip)."""
     for meta_file in sorted((ROOT / "packs").glob(f"*/{META}")):
         pack = meta_file.parent
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
         version = str(meta.get("version") or "0.0.0")
         command = str(meta.get("command") or pack.name)
-        _run([python, "-m", "build", "--wheel", "--outdir", str(dest)], pack)
-        for info in (pack / "src").glob("*.egg-info"):
-            shutil.rmtree(info, ignore_errors=True)
         archive = dest / f"{command}-{version}.crivopack"
         build_crivopack(pack, archive)
         print(f"crivopack: {archive.name}", flush=True)
-        artifacts.extend(sorted(dest.glob(f"crivonansky_pack_{command.replace('-', '_')}-*.whl")))
-        artifacts.append(archive)
-    return artifacts
 
 
 def build_exe(dest: Path) -> Path | None:
@@ -140,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.skip_core:
         build_core(args.python, dest)
     if not args.skip_packs:
-        build_packs(args.python, dest)
+        build_packs(dest)
     if args.exe:
         exe = build_exe(dest)
         if exe:

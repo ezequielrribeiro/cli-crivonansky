@@ -14,9 +14,9 @@ as próprias dependências.
 
 **https://github.com/ezequielrribeiro/cli-crivonansky/releases/latest**
 
-A release atual é a **v0.1.0**. Cada release publica 23 arquivos: o núcleo (wheel +
-sdist), o pacote portátil, o `Crivonansky.exe`, um wheel e um `.crivopack` por pack,
-e o `SHA256SUMS`.
+A release atual é a **v0.1.0**. Cada release publica 14 arquivos: o núcleo (wheel +
+sdist), o pacote portátil, o `Crivonansky.exe`, os 9 `.crivopack` (um por pack) e o
+`SHA256SUMS`.
 
 Pelo navegador, baixe o arquivo desejado. Pelo terminal (GitHub CLI), baixe tudo:
 
@@ -89,18 +89,12 @@ pip install .\crivo-release\crivonansky-0.1.0-py3-none-any.whl
 crivo /help
 ```
 
-Packs entram por pip ou pelo `.crivopack` (sem pip):
+Packs **não** são distribuídos em pip: instale pelo `.crivopack` (sem pip):
 
 ```powershell
 crivo /pack install --ref .\crivo-release\docker-0.1.0.crivopack
 crivo /pack list
 crivo /pack doctor
-```
-
-Também é possível instalar só os wheels dos packs:
-
-```powershell
-pip install .\crivo-release\crivonansky_pack_docker-0.1.0-py3-none-any.whl
 ```
 
 ### 3. Checkout (desenvolvimento)
@@ -144,7 +138,8 @@ crivonansky docker env list      # o "/" inicial é opcional
 ```
 
 - `.crivopack` é um zip com `pack.json` + a package do pack; instala no store sem
-  pip e é o formato recomendado para máquinas offline.
+  pip e é o **único formato publicado na release**. `/pack install` também aceita
+  wheel/diretório/git localmente (desenvolvimento).
 - `--purge` também apaga os dados do pack em `state/workspace/<nome>`.
 - `/mapper` precisa de um venv próprio: `/mapper install` (cria
   `state/packs/mapper/.venv`).
