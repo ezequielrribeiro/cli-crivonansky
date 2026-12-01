@@ -200,6 +200,52 @@ Um pack é um pacote independente com `pyproject.toml` + `crivonansky-pack.json`
 > `python -m crivonansky.crivopack`. No checkout, `pip install -e ".[dev]"` habilita
 > `/dev pack`.
 
+### Pack com venv próprio
+
+Quando o pack precisa de dependências isoladas (ex.: `sqlglot`, `selenium`), declare
+um runtime próprio:
+
+```json
+{
+  "command": "meu-pack",
+  "runtime": "venv",
+  "requirements": "requirements.txt"
+}
+```
+
+- O `/pack install` cria `state/packs/<nome>/venv` e instala o `requirements.txt` do
+  pacote (que vai dentro do `.crivopack`). `--no-deps` pula a etapa; `--offline` usa
+  o `CRIVONANSKY_WHEELHOUSE`.
+- O venv fica **fora** do pacote (que é read-only) e é identificado pelo comando, não
+  pela versão.
+- Em desenvolvimento:
+
+  ```text
+  /dev plugin --name meu-pack --venv    # scaffold já com requirements.txt/runtime
+  /dev venv --name packs/meu-pack       # cria/atualiza o venv
+  /dev venv --name packs/meu-pack --force
+  ```
+
+- No handler, rode subprocessos com o interpretador do pack:
+
+  ```python
+  import subprocess
+  from crivonansky.api import pack_python
+
+  subprocess.run([pack_python("meu-pack"), "-m", "meu_tool"], check=True)
+  ```
+
+- `/pack doctor` acusa venv ausente ou desatualizado (o marker compara o hash do
+  `requirements.txt`).
+- `/pack remove --name meu-pack` apaga o venv junto; `--purge` apaga também
+  `state/workspace/meu-pack`.
+- Se a criação do venv falhar durante o `/pack install`, a instalação é desfeita para
+  não deixar o pack pela metade.
+
+> O `/mapper` usa um venv próprio semelhante, mas com instalador específico
+> (`install.ps1`) por causa da fixture e do `tools.python`. Para packs novos, use
+> `runtime: "venv"` + `pack_python()`.
+
 ## Onde ficam os dados
 
 Tudo em `state_dir()` = `%LOCALAPPDATA%\crivonansky` (ou `CRIVONANSKY_HOME`):

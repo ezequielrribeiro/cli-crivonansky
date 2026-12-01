@@ -67,6 +67,9 @@ class PackMeta:
     config_section: str | None = None
     state: str = ""
     resources: str = ""
+    # "venv": o pack tem um venv próprio em state/packs/<command>/venv.
+    runtime: str = ""
+    requirements: str = "requirements.txt"
     # Só para instalação a partir do código-fonte: raiz que contém a package.
     source_root: str = ""
 
@@ -81,6 +84,12 @@ class PackMeta:
             raise PackMetaError(
                 f"entry inválido: {self.entry!r} (use 'modulo:ATTR')"
             )
+        if self.runtime not in ("", "venv"):
+            raise PackMetaError(
+                f"runtime inválido: {self.runtime!r} (use '' ou 'venv')"
+            )
+        if self.runtime == "venv" and not self.requirements:
+            raise PackMetaError("runtime='venv' exige 'requirements'")
         validate_spec(self.api)
 
     @classmethod
@@ -101,6 +110,8 @@ class PackMeta:
             config_section=data.get("config_section") or None,
             state=str(data.get("state") or ""),
             resources=str(data.get("resources") or ""),
+            runtime=str(data.get("runtime") or ""),
+            requirements=str(data.get("requirements") or "requirements.txt"),
             source_root=str(data.get("source_root") or ""),
         )
 
@@ -124,5 +135,7 @@ class PackMeta:
             "config_section": self.config_section,
             "state": self.state,
             "resources": self.resources,
+            "runtime": self.runtime,
+            "requirements": self.requirements,
             "source_root": self.source_root,
         }

@@ -53,3 +53,13 @@ def test_meta_roundtrip_mapping():
 def test_meta_from_mapping_requires_command():
     with pytest.raises(PackMetaError):
         PackMeta.from_mapping({"version": "1.0.0"})
+
+
+def test_meta_valida_runtime():
+    with pytest.raises(PackMetaError):
+        PackMeta(command="demo", runtime="docker")
+
+    meta = PackMeta(command="demo", runtime="venv")
+
+    assert PackMeta.from_mapping(meta.to_dict()) == meta
+    assert meta.requirements == "requirements.txt"

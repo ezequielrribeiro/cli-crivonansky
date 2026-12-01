@@ -166,3 +166,19 @@
 2026-12-01 20:04:34 [prepare] executando db:links
 2026-12-01 20:04:34 [prepare] db:links: db:links ok
 2026-12-01 20:04:34 [prepare] concluído em 00:00 — base de conhecimento preparada
+2026-12-01 20:22:07 [prepare] base de conhecimento: 3 etapa(s)
+2026-12-01 20:22:07 [prepare] executando db:snapshot
+2026-12-01 20:22:07 [prepare] db:snapshot: db:snapshot ok
+2026-12-01 20:22:07 [prepare] executando code:skeleton
+2026-12-01 20:22:07 [prepare] code:skeleton: code:skeleton ok
+2026-12-01 20:22:07 [prepare] executando db:links
+2026-12-01 20:22:07 [prepare] db:links: db:links ok
+2026-12-01 20:22:07 [prepare] concluído em 00:00 — base de conhecimento preparada
+2026-12-01 20:24:09 [prepare] base de conhecimento: 3 etapa(s)
+2026-12-01 20:24:09 [prepare] executando db:snapshot
+2026-12-01 20:24:09 [prepare] db:snapshot: db:snapshot ok
+2026-12-01 20:24:09 [prepare] executando code:skeleton
+2026-12-01 20:24:09 [prepare] code:skeleton: code:skeleton ok
+2026-12-01 20:24:09 [prepare] executando db:links
+2026-12-01 20:24:09 [prepare] db:links: db:links ok
+2026-12-01 20:24:09 [prepare] concluído em 00:00 — base de conhecimento preparada

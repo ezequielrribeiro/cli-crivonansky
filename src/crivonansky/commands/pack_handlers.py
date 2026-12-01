@@ -10,6 +10,8 @@ import zipfile
 from pathlib import Path
 
 from crivonansky import paths
+from crivonansky.bootstrap.runtime import BootstrapError
+from crivonansky.packs import runtime as pack_runtime
 from crivonansky.plugins import (
     PackEntry,
     PackLoadError,
@@ -107,6 +109,30 @@ def _confirm(command: str) -> PackEntry:
 
 def _find(command: str) -> list[PackEntry]:
     return [entry for entry in discover_packs() if entry.command == command]
+
+
+def _pack_root(entry: PackEntry) -> Path:
+    """Pasta do pack: o próprio checkout (path) ou o store (store)."""
+    return Path(entry.source) if entry.source else paths.packs_store_dir() / entry.command
+
+
+def _prepare_runtime(entry: PackEntry, *, no_deps: bool, offline: bool) -> None:
+    """Cria o venv do pack quando o manifesto declara ``runtime: "venv"``."""
+    meta = entry.meta
+    if meta is None or meta.runtime != "venv" or no_deps:
+        return
+    if entry.origin == _ENTRYPOINT:
+        raise PackMetaError(
+            f"/{entry.command} declara runtime='venv', que exige instalação "
+            "pelo store (.crivopack), não por pip"
+        )
+    root = _pack_root(entry)
+    requirements = root / meta.requirements if meta.requirements else None
+    if requirements is not None and not requirements.is_file():
+        raise PackMetaError(
+            f"{meta.requirements} não encontrado no pack /{entry.command}"
+        )
+    pack_runtime.ensure_venv(entry.command, requirements, offline=offline)
 
 
 def _install_archive(path: Path, *, force: bool) -> PackEntry:
@@ -237,6 +263,18 @@ def install(pack, parsed):
         print(f"[red]falha ao instalar: {exc}[/red]")
         return False, {"error": str(exc), "ref": ref}
 
+    try:
+        _prepare_runtime(
+            entry,
+            no_deps=bool(parsed.get("no_deps")),
+            offline=bool(parsed.get("offline")),
+        )
+    except (BootstrapError, PackMetaError, OSError) as exc:
+        if entry.origin == _STORE:
+            shutil.rmtree(Path(entry.source), ignore_errors=True)
+        print(f"[red]falha ao preparar o venv do /{entry.command}: {exc}[/red]")
+        return False, {"error": str(exc), "command": entry.command}
+
     _record(entry, ref)
     print(f"✅ /{entry.command} instalado ({entry.origin}: {entry.source})")
     return True, {
@@ -285,6 +323,7 @@ def remove(pack, parsed):
     if entry.meta:
         _purge_modules(entry.meta.package)
     _forget(name)
+    pack_runtime.remove_venv(name)
     if parsed.get("purge"):
         shutil.rmtree(paths.pack_state_dir(name), ignore_errors=True)
 
@@ -354,6 +393,28 @@ def doctor(pack, parsed):
             problems.append(
                 f"/{entry.command}: exige {meta.platform} (atual {sys.platform})"
             )
+        if meta.runtime == "venv":
+            if entry.origin == _ENTRYPOINT:
+                problems.append(
+                    f"/{entry.command}: runtime='venv' não é suportado em "
+                    "instalação por pip (use .crivopack)"
+                )
+            else:
+                requirements = (
+                    _pack_root(entry) / meta.requirements
+                    if meta.requirements
+                    else None
+                )
+                if not pack_runtime.installed(entry.command):
+                    problems.append(
+                        f"/{entry.command}: venv do pack ausente; rode "
+                        f"/dev venv --name {entry.command} (ou /pack install --force)"
+                    )
+                elif not pack_runtime.current(entry.command, requirements):
+                    problems.append(
+                        f"/{entry.command}: venv desatualizado; rode "
+                        f"/dev venv --name {entry.command} --force"
+                    )
 
     try:
         from crivonansky.packs.config import load_config

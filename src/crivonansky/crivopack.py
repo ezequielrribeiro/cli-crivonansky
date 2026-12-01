@@ -58,6 +58,14 @@ def build(source_dir: str | Path, out_path: str | Path | None = None) -> Path:
             if not path.is_file() or _skip(path):
                 continue
             archive.write(path, path.relative_to(root).as_posix())
+        # Arquivos de apoio na raiz do pack (requirements.txt, install.ps1,
+        # README, licenças...). O store os mantém ao lado do pack.json.
+        for path in sorted(source.iterdir()):
+            if not path.is_file() or path.name in (META_FILE, STORE_FILE):
+                continue
+            if path.suffix in (".pyc", ".pyo"):
+                continue
+            archive.write(path, path.name)
 
     return target
 

@@ -116,3 +116,93 @@ def test_dev_pack_rejects_missing_pack(tmp_path, monkeypatch):
 
     assert ok is False
     assert "não encontrado" in data["error"]
+
+
+def test_dev_venv_handler_exige_runtime_venv(tmp_path):
+    from crivonansky_pack_dev.handlers import venv as dev_venv
+
+    pack = tmp_path / "demo"
+    pack.mkdir()
+    (pack / "crivonansky-pack.json").write_text(
+        json.dumps(
+            {"command": "demo", "package": "demo_pkg", "entry": "demo_pkg.pack:PACK"}
+        ),
+        encoding="utf-8",
+    )
+
+    ok, data = dev_venv.run(
+        None, {"name": str(pack), "force": False, "offline": False}
+    )
+
+    assert ok is False
+    assert "runtime=venv" in data["error"]
+
+
+def test_dev_venv_cria_com_requirements(tmp_path, monkeypatch):
+    from crivonansky_pack_dev.handlers import venv as dev_venv
+
+    pack = tmp_path / "demo"
+    pack.mkdir()
+    (pack / "crivonansky-pack.json").write_text(
+        json.dumps(
+            {
+                "command": "demo",
+                "runtime": "venv",
+                "requirements": "requirements.txt",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (pack / "requirements.txt").write_text("pyperclip\n", encoding="utf-8")
+    calls = {}
+
+    def fake(command, requirements, **kwargs):
+        calls.update(
+            command=command, requirements=str(requirements), **kwargs
+        )
+        return tmp_path / "venv"
+
+    monkeypatch.setattr(dev_venv.pack_runtime, "ensure_venv", fake)
+    monkeypatch.setattr(
+        dev_venv.pack_runtime, "python_path", lambda c: tmp_path / "venv" / "python"
+    )
+
+    ok, data = dev_venv.run(
+        None, {"name": str(pack), "force": True, "offline": True}
+    )
+
+    assert ok is True
+    assert calls["command"] == "demo"
+    assert calls["force"] is True and calls["offline"] is True
+    assert data["python"].endswith("python")
+
+
+def test_build_inclui_arquivos_de_apoio_da_raiz(tmp_path):
+    pack = tmp_path / "demo"
+    package = pack / "src" / "demo_pkg"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (pack / "crivonansky-pack.json").write_text(
+        json.dumps(
+            {
+                "command": "demo",
+                "package": "demo_pkg",
+                "entry": "demo_pkg.pack:PACK",
+                "runtime": "venv",
+                "source_root": "src",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (pack / "requirements.txt").write_text("pyperclip\n", encoding="utf-8")
+    (pack / "install.ps1").write_text("# setup\n", encoding="utf-8")
+
+    archive = crivopack.build(pack, tmp_path / "demo.crivopack")
+
+    with zipfile.ZipFile(archive) as zipped:
+        names = zipped.namelist()
+
+    assert "pack.json" in names
+    assert "requirements.txt" in names
+    assert "install.ps1" in names
+    assert "demo_pkg/__init__.py" in names

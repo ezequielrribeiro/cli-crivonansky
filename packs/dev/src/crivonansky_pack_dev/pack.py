@@ -41,6 +41,7 @@ PACK = PackManifest(
             options=(
                 Option("name", required=True, metavar="nome"),
                 Option("root", default="packs", metavar="dir", help="diretório destino"),
+                Option("venv", type="bool", help="cria requirements.txt e runtime=venv"),
             ),
         ),
         "pack": SubCommand(
@@ -51,6 +52,16 @@ PACK = PackManifest(
                 Option("name", required=True, metavar="nome", help="pasta do pack ou nome em packs/"),
                 Option("out", metavar="arquivo", help="destino (default: <pack>/dist/<cmd>-<versão>.crivopack)"),
                 Option("force", type="bool", help="sobrescreve o destino"),
+            ),
+        ),
+        "venv": SubCommand(
+            "",
+            "crivonansky_pack_dev.handlers.venv:run",
+            "Cria/atualiza o venv próprio do pack (runtime=venv)",
+            options=(
+                Option("name", required=True, metavar="nome", help="pasta do pack ou nome em packs/"),
+                Option("force", type="bool", help="recria o venv"),
+                Option("offline", type="bool", help="instala com --no-index (CRIVONANSKY_WHEELHOUSE)"),
             ),
         ),
     },

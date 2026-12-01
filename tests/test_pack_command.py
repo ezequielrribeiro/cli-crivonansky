@@ -31,7 +31,9 @@ PACK_SOURCE = textwrap.dedent(
 )
 
 
-def build_archive(tmp_path, command="demo", package="crivo_demo", api=">=2,<3"):
+def build_archive(
+    tmp_path, command="demo", package="crivo_demo", api=">=2,<3", runtime=""
+):
     path = tmp_path / f"{command}.crivopack"
     meta = {
         "command": command,
@@ -41,6 +43,9 @@ def build_archive(tmp_path, command="demo", package="crivo_demo", api=">=2,<3"):
         "version": "0.1.0",
         "description": "pack de teste",
     }
+    if runtime:
+        meta["runtime"] = runtime
+        meta["requirements"] = "requirements.txt"
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("pack.json", json.dumps(meta))
         archive.writestr(f"{package}/__init__.py", "")
@@ -52,6 +57,8 @@ def build_archive(tmp_path, command="demo", package="crivo_demo", api=">=2,<3"):
             f"{package}/handlers.py",
             "def run(pack, parsed):\n    return True, {'args': dict(parsed)}\n",
         )
+        if runtime:
+            archive.writestr("requirements.txt", "pyperclip\n")
     return path
 
 
@@ -220,3 +227,43 @@ def test_executor_exposes_pack_command():
 )
 def test_mcp_classifies_pack(args, intent):
     assert classify("/pack", args, {}).intent == intent
+
+
+def test_install_prepara_venv_do_pack(home, tmp_path, monkeypatch):
+    from crivonansky.packs import runtime as pack_runtime
+
+    archive = build_archive(tmp_path, runtime="venv")
+    calls = {}
+
+    def fake(command, requirements, **kwargs):
+        calls.update(
+            command=command, requirements=str(requirements), **kwargs
+        )
+        return paths.packs_store_dir() / command / "venv"
+
+    monkeypatch.setattr(pack_runtime, "ensure_venv", fake)
+
+    ok, data = handlers.install(None, {"ref": str(archive)})
+
+    assert ok is True, data
+    assert calls["command"] == "demo"
+    assert calls["requirements"].endswith("requirements.txt")
+    assert (paths.packs_store_dir() / "demo" / "requirements.txt").is_file()
+
+
+def test_install_falha_e_remove_store_quando_venv_falha(home, tmp_path, monkeypatch):
+    from crivonansky.bootstrap import BootstrapError
+    from crivonansky.packs import runtime as pack_runtime
+
+    archive = build_archive(tmp_path, runtime="venv")
+
+    def boom(*args, **kwargs):
+        raise BootstrapError("sem rede")
+
+    monkeypatch.setattr(pack_runtime, "ensure_venv", boom)
+
+    ok, data = handlers.install(None, {"ref": str(archive)})
+
+    assert ok is False
+    assert "sem rede" in data["error"]
+    assert not (paths.packs_store_dir() / "demo").exists()

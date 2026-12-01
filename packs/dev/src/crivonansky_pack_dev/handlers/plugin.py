@@ -30,6 +30,7 @@ where = ["src"]
 command = "__NAME__"
 description = "__DESC__"
 api = ">=2,<3"
+runtime = "__RUNTIME__"
 source_root = "src"
 '''
 
@@ -40,6 +41,8 @@ PACK_META = '''{
   "api": ">=2,<3",
   "version": "0.1.0",
   "description": "__DESC__",
+  "runtime": "__RUNTIME__",
+  "requirements": "__REQS__",
   "source_root": "src"
 }
 '''
@@ -89,14 +92,18 @@ pacote se registra pelo entry point `crivonansky.packs`.
 /pack doctor
 ```
 
-Para distribuir, `python -m build` gera um wheel; para instalar sem pip,
-empacote o conteúdo de `src/` + o `crivonansky-pack.json` num `.crivopack`.
+Para distribuir: `/dev pack --name __NAME__` gera o `.crivopack` em `dist/`.
+
+__VENV_NOTE__
 '''
+
+REQS = "# dependências do venv do pack (runtime=venv)\n"
 
 
 def run(pack, parsed):
     name = str(parsed["name"]).strip()
     root = str(parsed.get("root") or "packs")
+    use_venv = bool(parsed.get("venv"))
 
     if not NAME_RE.match(name):
         print("[red]nome inválido: use [a-z][a-z0-9-]* (kebab-case)[/red]")
@@ -109,7 +116,19 @@ def run(pack, parsed):
         print(f"[red]pacote já existe: {base}[/red]")
         return False, {"error": "pacote já existe", "path": base}
 
-    replacements = {"__NAME__": name, "__PKG__": package}
+    venv_note = (
+        f"Este pack usa venv próprio: `/dev venv --name {name}` cria "
+        f"`state/packs/{name}/venv`; use `pack_python(\"{name}\")` nos handlers.\n"
+        if use_venv
+        else ""
+    )
+    replacements = {
+        "__NAME__": name,
+        "__PKG__": package,
+        "__RUNTIME__": "venv" if use_venv else "",
+        "__REQS__": "requirements.txt",
+        "__VENV_NOTE__": venv_note,
+    }
     files = {
         "pyproject.toml": PYPROJECT,
         "crivonansky-pack.json": PACK_META,
@@ -119,6 +138,8 @@ def run(pack, parsed):
         os.path.join("src", package, "handlers", "__init__.py"): INIT,
         os.path.join("src", package, "handlers", "main.py"): HANDLER,
     }
+    if use_venv:
+        files["requirements.txt"] = REQS
 
     try:
         for rel, template in files.items():
@@ -135,10 +156,13 @@ def run(pack, parsed):
 
     print(f"✅ Pacote criado: {base}")
     print(f"Instale com: /pack install --ref {base}")
+    if use_venv:
+        print(f"Venv próprio: /dev venv --name {name}")
     print("Depois: /pack list e /pack doctor")
     return True, {
         "name": name,
         "package": package,
         "path": base,
         "kind": "package",
+        "runtime": "venv" if use_venv else "",
     }
