@@ -45,6 +45,8 @@ def _fake_clipboard(monkeypatch):
 
 
 def test_help_lists_every_command_with_its_help_text(monkeypatch, capsys):
+    from crivonansky.version import __version__
+
     copied = _fake_clipboard(monkeypatch)
 
     ok, data = _run(monkeypatch)
@@ -53,6 +55,7 @@ def test_help_lists_every_command_with_its_help_text(monkeypatch, capsys):
     assert ok is True
     assert printed.startswith("```crivonansky-result")
     assert printed.endswith("```")
+    assert f"crivonansky {__version__}" in printed
     assert "task: help" in printed
     assert "status: success" in printed
     assert "summary: \"ajuda de 2 comando(s)\"" in printed

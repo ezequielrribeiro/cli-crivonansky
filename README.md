@@ -46,6 +46,14 @@ point `crivonansky.packs`). Para instalar sem pip, use `/pack install --ref pack
 (`state/packs/mapper/.venv`) criado por `/mapper install`; o `/rag` é apenas um cliente
 HTTP (stdlib) e o backend `local-rag-system` mantém venv próprio.
 
+## Distribuição
+
+`python scripts/release.py --clean --exe --portable` monta a release em `dist/`:
+sdist + wheel do núcleo, wheel e `.crivopack` de cada pack, `Crivonansky.exe`, o zip
+portátil (exe + `src` + `packs`) e `SHA256SUMS`. O workflow de release publica em tags
+`v*`. Guia completo (instalação, packs, dados, atualização e rollback) em
+[`docs/instalacao.md`](docs/instalacao.md).
+
 ## Execução
 
 ```bash

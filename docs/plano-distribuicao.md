@@ -1,7 +1,7 @@
 # Plano — Distribuição do Crivonansky (SDK, pacotes de plugin e execução autônoma)
 
-**Status:** W0–W6 concluídas (01/12/2026); próxima é a W7 (release: build
-matrix, `.crivopack` offline, checksums e docs do usuário). Detalhe da W1 em `docs/plano-distribuicao-w1.md`.
+**Status:** todas as ondas concluídas (W0–W7, 01/12/2026). Release validada com
+`scripts/release.py` e documentada em `docs/instalacao.md`. Detalhe da W1 em `docs/plano-distribuicao-w1.md`.
 **Objetivo:** transformar o repositório num **produto instalável**: um núcleo
 (`crivonansky`) publicável, plugins como **pacotes independentes** (wheel/`.crivopack`)
 instaláveis e removíveis, e um launcher que na **primeira execução** prepara as

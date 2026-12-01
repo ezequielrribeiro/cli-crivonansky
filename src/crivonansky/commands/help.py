@@ -17,8 +17,14 @@ class HelpCommand(Command):
     def execute(self, args):
         start = time.time()
 
+        from crivonansky.version import __version__
+
         commands = self.context.registry.all()
-        details = [f"Comandos disponíveis ({len(commands)}):", ""]
+        details = [
+            f"crivonansky {__version__}",
+            f"Comandos disponíveis ({len(commands)}):",
+            "",
+        ]
         for _name, cmd in commands.items():
             details.append(cmd.get_usage())
             details.append("")

@@ -33,6 +33,12 @@ def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     _ensure_utf8()
 
+    if argv[:1] in (["--version"], ["-V"]):
+        from crivonansky.version import __version__
+
+        print(f"crivonansky {__version__}")
+        raise SystemExit(0)
+
     if "--no-bootstrap" in argv:
         argv = [item for item in argv if item != "--no-bootstrap"]
         os.environ["CRIVONANSKY_NO_BOOTSTRAP"] = "1"

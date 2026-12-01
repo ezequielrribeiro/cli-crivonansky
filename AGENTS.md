@@ -356,7 +356,7 @@ def rebuild():
 - Distribuição/plugins: `tests/test_packaging.py`, `tests/test_paths.py`, `tests/test_api_surface.py`, `tests/test_no_legacy_imports.py`, `tests/test_migrate.py`, `tests/test_runtime_bootstrap.py`, `tests/test_doctor.py`, `tests/test_plugins_schema.py`, `tests/test_plugins_discovery.py` e `tests/test_pack_command.py`.
 - TUI tests (`tests/test_tui.py`) run headless via `App.run_test` inside `asyncio.run` (no `pytest-asyncio` dependency) and cover wrapping, reflow, search, history and status.
 - Validation is manual: `python -m crivonansky` (ou `.\run.ps1`) e digite os comandos.
-- Empacotamento: `python -m build` gera sdist + wheel em `dist/`; `tests/test_packaging.py` valida o `pyproject` contra o repo.
+- Release: `python scripts/release.py [--clean] [--exe] [--portable]` gera sdist/wheel do núcleo, wheel + `.crivopack` de cada pack, `Crivonansky.exe`, `crivonansky-<ver>-portable.zip` e `SHA256SUMS` em `dist/`; `.github/workflows/release.yml` publica em tags `v*`. Guia do usuário em `docs/instalacao.md`.
 - Syntax check: `.venv\Scripts\python.exe -m py_compile <file>`.
 
 ## Config files
