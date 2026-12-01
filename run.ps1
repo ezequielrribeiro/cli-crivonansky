@@ -9,6 +9,8 @@ if (-not (Test-Path $py)) {
 }
 
 $env:PYTHONPATH = (Join-Path $root "src")
+$packs = Join-Path $root "packs"
+if (Test-Path $packs) { $env:CRIVONANSKY_PACKS = $packs }
 $config = Join-Path $root "crivonansky.json"
 if (Test-Path $config) { $env:CRIVONANSKY_CONFIG = $config }
 

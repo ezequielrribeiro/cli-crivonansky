@@ -62,7 +62,6 @@ def home(tmp_path, monkeypatch):
     yield tmp_path
     _cleanup(tmp_path)
 
-
 def _cleanup(root):
     import importlib
     import sys
@@ -180,7 +179,7 @@ def test_doctor_is_clean_for_a_valid_pack(home, tmp_path):
 
 
 def test_scaffold_can_be_installed_and_executed(home, tmp_path):
-    from commands.packs.dev.handlers.plugin import run as scaffold
+    from crivonansky_pack_dev.handlers.plugin import run as scaffold
     from crivonansky.packs.dispatch import PackCommand
 
     ok, data = scaffold(None, {"name": "demo", "root": str(tmp_path / "src-packs")})

@@ -1,0 +1,11 @@
+{
+  "command": "docker",
+  "package": "crivonansky_pack_docker",
+  "entry": "crivonansky_pack_docker.pack:PACK",
+  "api": ">=2,<3",
+  "version": "0.1.0",
+  "description": "Ambientes e contêineres Docker",
+  "platform": "",
+  "config_section": "docker",
+  "source_root": "src"
+}

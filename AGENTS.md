@@ -16,6 +16,7 @@
 - **`src/crivonansky/packs/`** — pack infrastructure: `manifest.py` (`PackManifest`/`SubCommand`), `dispatch.py` (`PackCommand`), `registry.py` (compatibilidade do layout legado) and `config.py` (`crivonansky.json` + `crivonansky.local.json`, stdlib JSON). Shared helpers in `helpers/` (`proc.py`: PowerShell/Docker; `markdown.py`: HTML→Markdown). One command per domain, handlers imported lazily.
 - **`src/crivonansky/plugins/`** — descoberta de packs (`discover_packs`): builtins, layout legado (`commands.packs`), `--pack-dir`/`CRIVONANSKY_PACKS`, entry points do grupo `crivonansky.packs` e store em `state/packs`; `schema.py` valida o `crivonansky-pack.json`/`[tool.crivonansky]` (api, platform, entry).
 - **`src/crivonansky/commands/`** — packs embutidos no SDK (`/pack`: list/install/remove/update/doctor); sempre disponíveis, sem instalação.
+- **`packs/`** — packs como distribuições independentes (`pyproject.toml` + `crivonansky-pack.json` + `src/crivonansky_pack_<nome>/`): `/llm`, `/docker`, `/web`, `/dev`, `/db` e `/desktop` já migrados; `/mapper`, `/rag` e `/watcher` ainda vivem em `src/commands/packs/` (W4).
 - **TUI** (`src/crivonansky/cli/app.py` + `log.py` + `logo.py`) — Textual app. Built-in commands `/clear` and `/quit` are handled in TUI, not as plugins. No `on_mount`, `logo.banner()` é escrito no log como texto inicial (arte em caracteres do boneco com cigarro escorado no nome estilizado — versão compacta em telas estreitas — seguida da dica de `/help`); o cabeçalho exibe só o título. Dropdown on `/` key (with descriptions and `Tab` completion), history with `↑`/`↓` (persisted via `platformdirs`; override with `CRIVONANSKY_HISTORY`). A barra de comando é um `TextArea` com quebra automática de linha (`Enter` envia, `Tab` completa); o histórico abre do último comando digitado para o primeiro. `WrappingRichLog` wraps at the panel width, re-renders on resize (reflow), pauses auto-scroll on wheel-up and adds search (`Ctrl+F`), save (`Ctrl+S`), end (`F2`), wrap toggle (`F4`) and clear (`Ctrl+L`). Output export honors `CRIVONANSKY_OUTPUT_DIR`.
 - **Config files**: `crivonansky.json` na raiz é o default de desenvolvimento (o `run.ps1` exporta `CRIVONANSKY_CONFIG`); a config efetiva do usuário vive em `state_dir()/crivonansky.json`, com o overlay `crivonansky.local.json` ao lado.
 - **`src/crivonansky/paths.py`** — `state_dir()` (`CRIVONANSKY_HOME` ou platformdirs), `config_file()`, `pack_state_dir()`, `packs_store_dir()`, `runtime_dir()`. O pacote instalado é read-only; escrita sempre no state dir.
@@ -28,12 +29,12 @@
 |---|---|---|
 | `/help` | `src/commands/help.py` | Lists commands with each plugin `help_text` inside a `crivonansky-result` block (copied to clipboard) |
 | `/pack` | `src/crivonansky/commands/pack.py` | Instalador de plugins: `list`, `install --ref <wheel\|dir\|.crivopack\|git+URL>`, `remove --name`, `update --name\|--all`, `doctor` |
-| `/desktop` | `src/commands/packs/desktop/pack.py` | `PLATFORM=win32`. `apps` (apps/workspaces + Virtual Desktop), `task` (start/resume/report/list) e `metrics` (trimestre). `VirtualDesktop11.exe` em `src/commands/packs/desktop/bin/` (não versionado) |
-| `/docker` | `src/commands/packs/docker/pack.py` | Ambientes e contêineres: `env list\|start\|stop\|init` (config única), `exec`, `shell`, `logs` |
-| `/db` | `src/commands/packs/db/pack.py` | Dumps MySQL: `tools --optimize\|--install`. Uses `src/commands/complements/db_tools_plugin/` |
-| `/web` | `src/commands/packs/web/pack.py` | Páginas web em Markdown: `convert --site <url>` e `capture start\|capture\|stop`. Handlers em `handlers/` |
-| `/dev` | `src/commands/packs/dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de pacote de plugin (`plugin`) |
-| `/llm` | `src/commands/packs/llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
+| `/desktop` | `packs/desktop/src/crivonansky_pack_desktop/pack.py` | `PLATFORM=win32`. `apps` (apps/workspaces + Virtual Desktop), `task` (start/resume/report/list) e `metrics` (trimestre). `VirtualDesktop11.exe` em `state/workspace/desktop/bin/` (não versionado) |
+| `/docker` | `packs/docker/src/crivonansky_pack_docker/pack.py` | Ambientes e contêineres: `env list\|start\|stop\|init` (config única), `exec`, `shell`, `logs` |
+| `/db` | `packs/db/src/crivonansky_pack_db/pack.py` | Dumps MySQL: `tools --optimize\|--install`. Binário em `state/workspace/db/bin/mysql`; utilitários em `crivonansky_pack_db/tools/` |
+| `/web` | `packs/web/src/crivonansky_pack_web/pack.py` | Páginas web em Markdown: `convert --site <url>` e `capture start\|capture\|stop`. Handlers em `handlers/` |
+| `/dev` | `packs/dev/src/crivonansky_pack_dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de pacote de plugin (`plugin`) |
+| `/llm` | `packs/llm/src/crivonansky_pack_llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
 | `/mapper` | `src/commands/packs/mapper/pack.py` | Pack único de **mapeamento** (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `src/commands/complements/mapper{,_core}/` |
 | `/rag` | `src/commands/packs/rag/pack.py` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` e `ask`. Biblioteca em `src/commands/complements/rag_core/` |
 | `/watcher` | `src/commands/packs/watcher/pack.py` | Observadores genéricos: `list`, `clip` (`start\|stop\|status`), `folder` (`start\|stop\|status`) e `run`. Executa blocos `crivonansky` com a política global do MCP. Biblioteca em `src/commands/complements/watcher_core/` |
@@ -339,10 +340,10 @@ def rebuild():
 
 ## Windows-specific
 
-- **PowerShell spawning**: all new windows go through `src/crivonansky/packs/helpers/proc.py:ps_launch` (`start powershell -NoExit -Command "..."`); `/desktop task` also activates the venv before running, and `ps_launch` refuses to run outside Windows.
+- **PowerShell spawning**: all new windows go through `src/crivonansky/packs/helpers/proc.py:ps_launch` (`start powershell -NoExit -Command "..."`); `/desktop task` usa o interpretador atual (`sys.executable -m crivonansky_pack_desktop.tasks.cli`), e `ps_launch` recusa rodar fora do Windows.
 - **Windows paths**: `CommandParser` uses `shlex` with `posix=False` on Windows, so backslashes in `--config C:\...`, `--file`, `--out` and similar are preserved (quotes are stripped).
 - **TUI confirmations**: write tasks use `engine.set_confirm_handler(...)`; the TUI registers a `ConfirmScreen` modal (`y`/`n`) instead of `input()` in the worker thread.
-- **Virtual desktops**: `/desktop apps` resolves `VirtualDesktop11.exe` in `src/commands/packs/desktop/bin/` (not versioned) and falls back to the legacy `src/commands/complements/load_app_plugin/` path.
+- **Virtual desktops**: `/desktop apps` resolve `VirtualDesktop11.exe` em `state/workspace/desktop/bin/` (não versionado); sem o binário, avisa e não move a janela.
 - **Docker**: `/docker` (env/exec/shell/logs) assume Docker is available; `start`/`stop` keep the PowerShell window on Windows and capture output elsewhere.
 
 ## Testing

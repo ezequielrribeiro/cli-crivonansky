@@ -134,8 +134,11 @@ def _install_source(src: Path, *, force: bool) -> PackEntry:
 
     def write(tmp: Path) -> None:
         shutil.copytree(root, tmp, dirs_exist_ok=True)
+        # No store o conteúdo já está na raiz: source_root deixa de valer.
+        store_meta = meta.to_dict()
+        store_meta["source_root"] = ""
         (tmp / "pack.json").write_text(
-            json.dumps(meta.to_dict(), indent=2, ensure_ascii=False) + "\n",
+            json.dumps(store_meta, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
 

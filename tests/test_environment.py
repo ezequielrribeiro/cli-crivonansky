@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from commands.packs.docker.handlers import env
-from commands.packs.docker.pack import PACK
+from crivonansky_pack_docker.handlers import env
+from crivonansky_pack_docker.pack import PACK
 from crivonansky.packs import config as conf
 from crivonansky.packs.args import parse
 

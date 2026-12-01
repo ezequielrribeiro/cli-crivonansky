@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crivonansky-pack-llm"
+version = "0.1.0"
+description = "Envia prompt para o CapoeiraHost"
+requires-python = ">=3.10"
+dependencies = ["requests==2.32.3"]
+
+[project.entry-points."crivonansky.packs"]
+llm = "crivonansky_pack_llm.pack:PACK"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.crivonansky]
+command = "llm"
+description = "Envia prompt para o CapoeiraHost"
+api = ">=2,<3"
+source_root = "src"

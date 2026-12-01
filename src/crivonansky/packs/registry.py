@@ -33,7 +33,11 @@ def discover(package: str = "commands.packs") -> list[tuple[str, PackManifest]]:
         include_entrypoints=False,
         include_store=False,
     )
-    return [(entry.id, entry.manifest) for entry in entries]
+    return [
+        (entry.id, entry.manifest)
+        for entry in entries
+        if entry.origin == "legacy"
+    ]
 
 
 def check_duplicates(found: list[tuple[str, PackManifest]]) -> None:

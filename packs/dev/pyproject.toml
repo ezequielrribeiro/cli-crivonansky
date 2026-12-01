@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crivonansky-pack-dev"
+version = "0.1.0"
+description = "Tasks do runfile, git e scaffold de packs"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.entry-points."crivonansky.packs"]
+dev = "crivonansky_pack_dev.pack:PACK"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.crivonansky]
+command = "dev"
+description = "Tasks do runfile, git e scaffold de packs"
+api = ">=2,<3"
+source_root = "src"

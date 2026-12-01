@@ -125,13 +125,19 @@ def _scan_package(package: str) -> list[PackEntry]:
 
 def _load_store_meta(folder: Path, origin: str) -> PackEntry | None:
     meta_file = folder / STORE_FILE
+    if not meta_file.is_file():
+        # Checkout de código-fonte: ``crivonansky-pack.json`` + ``source_root``.
+        meta_file = folder / META_FILE
     if not folder.is_dir() or not meta_file.is_file():
         return None
     try:
         meta = PackMeta.from_file(meta_file)
-        root = str(folder)
-        if root not in sys.path:
-            sys.path.insert(0, root)
+        root = folder / meta.source_root if meta.source_root else folder
+        if not root.is_dir():
+            raise PackMetaError(f"source_root não existe: {root}")
+        root_s = str(root)
+        if root_s not in sys.path:
+            sys.path.insert(0, root_s)
         module_path, _, attr = meta.entry.partition(":")
         if not module_path or not attr:
             raise PackMetaError("pack.json sem 'entry' (modulo:ATTR)")

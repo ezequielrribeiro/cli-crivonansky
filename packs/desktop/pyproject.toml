@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crivonansky-pack-desktop"
+version = "0.1.0"
+description = "Apps, tarefas e mÃ©tricas no Windows"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.entry-points."crivonansky.packs"]
+desktop = "crivonansky_pack_desktop.pack:PACK"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.crivonansky]
+command = "desktop"
+description = "Apps, tarefas e mÃ©tricas no Windows"
+api = ">=2,<3"
+platform = "win32"
+config_section = "desktop"
+source_root = "src"

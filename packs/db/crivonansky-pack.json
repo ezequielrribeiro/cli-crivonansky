@@ -1,0 +1,11 @@
+{
+  "command": "db",
+  "package": "crivonansky_pack_db",
+  "entry": "crivonansky_pack_db.pack:PACK",
+  "api": ">=2,<3",
+  "version": "0.1.0",
+  "description": "Dumps MySQL: otimização e instalação",
+  "platform": "",
+  "config_section": "",
+  "source_root": "src"
+}

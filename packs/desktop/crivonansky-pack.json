@@ -1,0 +1,11 @@
+{
+  "command": "desktop",
+  "package": "crivonansky_pack_desktop",
+  "entry": "crivonansky_pack_desktop.pack:PACK",
+  "api": ">=2,<3",
+  "version": "0.1.0",
+  "description": "Apps, tarefas e métricas no Windows",
+  "platform": "win32",
+  "config_section": "desktop",
+  "source_root": "src"
+}

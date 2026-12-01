@@ -1,7 +1,7 @@
 # Plano — Distribuição do Crivonansky (SDK, pacotes de plugin e execução autônoma)
 
-**Status:** W0, W1 e W2 concluídas (30/11/2026); próxima é a W3 (migrar os
-packs leves para pacotes independentes). Detalhe da W1 em `docs/plano-distribuicao-w1.md`.
+**Status:** W0–W3 concluídas (30/11/2026); próxima é a W4 (rag, watcher e
+mapper como pacotes independentes). Detalhe da W1 em `docs/plano-distribuicao-w1.md`.
 **Objetivo:** transformar o repositório num **produto instalável**: um núcleo
 (`crivonansky`) publicável, plugins como **pacotes independentes** (wheel/`.crivopack`)
 instaláveis e removíveis, e um launcher que na **primeira execução** prepara as
@@ -491,6 +491,7 @@ $env:TEMP\crivo-test\Scripts\crivo.exe /pack list
 | Venv quebrado deixa o app inutilizável | manter runtime anterior; `crivonansky doctor --repair` recria do zero |
 | Plugins de terceiros são código arbitrário | `/pack install` é `destructive` por padrão no MCP; hash obrigatório para `.crivopack`; assinatura do índice numa fase futura |
 | Congelar (PyInstaller) plugins é inviável | núcleo nunca congela packs; exe é stub (D3) |
+| `python -m build` dentro de `packs/<nome>` deixa `src/*.egg-info`, que a descoberta lê como dist instalada (entrypoint fantasma) | `check_duplicates` acusa com as duas origens; limpar o `*.egg-info` (é artefato, gitignored) |
 | Versão de Python do pack ≠ versão do runtime | `requires-python` checado na instalação e no `doctor`, não só no boot |
 
 ---
