@@ -21,8 +21,19 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Só o ambiente de desenvolvimento; deps de pack ficam no pyproject de cada pack.
-dev = ["pytest>=8.0", "pyyaml>=6.0", "build>=1.2"]
+# Só o ambiente de desenvolvimento/testes; deps de pack ficam no pyproject de cada pack.
+# A suíte completa importa os 9 packs, então as deps deles entram no [dev].
+dev = [
+  "pytest>=8.0",
+  "pyyaml>=6.0",
+  "build>=1.2",
+  "requests==2.32.3",
+  "beautifulsoup4==4.13.4",
+  "markdownify==1.2.2",
+  "selenium==4.45.0",
+  "pyperclip>=1.8",
+  "sqlglot>=30.0",
+]
 # Necessário apenas para gerar o executável stub (scripts/build_exe.ps1).
 exe = ["pyinstaller>=6.0"]
 
