@@ -2,9 +2,9 @@
 
 import json
 
-from commands.complements.mapper import briefing
-from commands.complements.mapper_core.task_types import TaskContext
-from commands.complements.mapper.tasks import brief, links, skeleton
+from crivonansky_pack_mapper import briefing
+from crivonansky_pack_mapper.core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import brief, links, skeleton
 
 
 def _ctx(tmp_path):

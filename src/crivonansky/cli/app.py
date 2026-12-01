@@ -376,11 +376,11 @@ class MyCLIApp(App):
 
         self._mapper_engine = None
         try:
-            from commands.complements.mapper_core import engine as mapper_engine
+            from crivonansky.packs import confirm as pack_confirm
 
-            self._mapper_engine = mapper_engine
-            mapper_engine.set_confirm_handler(self._confirm_mapper)
-        except Exception:  # noqa: BLE001 - mapper opcional
+            pack_confirm.set_confirm_handler(self._confirm_mapper)
+            self._mapper_engine = pack_confirm
+        except Exception:  # noqa: BLE001 - confirmação opcional
             self._mapper_engine = None
 
     def _confirm_mapper(self, task: str, params: dict, preview: str | None = None) -> bool:
@@ -763,17 +763,9 @@ class MyCLIApp(App):
     # ------------------------------------------------------------------ execução
     @work(thread=True, exclusive=True)
     def _run_command(self, command: str) -> None:
-        sinks = []
-        for module in (
-            "commands.complements.mapper_core.progress",
-            "commands.complements.watcher_core.progress",
-        ):
-            try:
-                sink = __import__(module, fromlist=["progress"])
-                sink.set_sink(self._write_progress)
-                sinks.append(sink)
-            except Exception:  # noqa: BLE001 - pack opcional
-                continue
+        from crivonansky.packs import progress as host_progress
+
+        host_progress.set_sink(self._write_progress)
 
         started = time.perf_counter()
         try:
@@ -783,8 +775,7 @@ class MyCLIApp(App):
             result = f"[red]Erro ao executar comando: {escape(str(exc))}[/red]"
             success = False
         finally:
-            for sink in sinks:
-                sink.clear_sink(self._write_progress)
+            host_progress.clear_sink(self._write_progress)
         elapsed = time.perf_counter() - started
 
         try:

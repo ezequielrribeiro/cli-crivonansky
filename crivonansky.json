@@ -2,7 +2,7 @@
   "version": 1,
   "docker": {
     "environments": {
-      "exemplo-locadora": "src/commands/complements/mapper/fixture/exemplo-locadora/docker-compose.yml"
+      "exemplo-locadora": "packs/mapper/src/crivonansky_pack_mapper/fixture/exemplo-locadora/docker-compose.yml"
     }
   },
   "desktop": {

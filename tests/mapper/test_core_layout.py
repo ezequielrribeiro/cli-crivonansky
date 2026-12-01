@@ -5,10 +5,11 @@ import sys
 
 CORE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "packs",
+    "mapper",
     "src",
-    "commands",
-    "complements",
-    "mapper_core",
+    "crivonansky_pack_mapper",
+    "core",
 )
 
 
@@ -38,8 +39,9 @@ def test_core_does_not_import_pack_handlers():
 
 
 def test_paths_point_to_mapper_home():
-    from commands.complements.mapper_core import paths
+    from crivonansky_pack_mapper.core import paths
 
     assert paths.MAPPER_HOME.name == "mapper"
-    assert paths.MAPPER_HOME.parent.name == "complements"
-    assert paths.WORKSPACE.name == "workspace"
+    assert paths.MAPPER_HOME.parent.name == "packs"
+    assert paths.WORKSPACE.name == "mapper"
+    assert paths.WORKSPACE.parent.name == "workspace"

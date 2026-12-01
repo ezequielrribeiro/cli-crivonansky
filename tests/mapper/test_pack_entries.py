@@ -8,12 +8,12 @@
 
 import os
 
-from commands.complements.mapper_core import packs
-from commands.complements.mapper_core.pack_manifest import MapperPackManifest
-from crivonansky.packs.registry import discover
+from crivonansky_pack_mapper.core import packs
+from crivonansky_pack_mapper.core.pack_manifest import MapperPackManifest
+from crivonansky.plugins import discover_packs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-COMMANDS = os.path.join(ROOT, "src", "commands")
+COMMANDS = os.path.join(ROOT, "packs", "mapper", "src")
 
 
 def test_no_loose_mapper_commands():
@@ -27,9 +27,9 @@ def test_no_loose_mapper_commands():
 
 def test_only_the_mapper_pack_is_discovered():
     found = {
-        folder: manifest
-        for folder, manifest in discover()
-        if isinstance(manifest, MapperPackManifest)
+        entry.id: entry.manifest
+        for entry in discover_packs()
+        if isinstance(entry.manifest, MapperPackManifest)
     }
 
     assert set(found) == {"mapper"}
@@ -89,7 +89,7 @@ def test_owner_map_covers_every_mapping_task():
 
 
 def test_load_pack_uses_the_manifest_loader():
-    from commands.complements.mapper_core import catalog
+    from crivonansky_pack_mapper.core import catalog
 
     catalog.load_pack("mapper")
 

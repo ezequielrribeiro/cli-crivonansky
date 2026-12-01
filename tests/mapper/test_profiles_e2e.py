@@ -6,8 +6,8 @@ confere símbolos, imports e vínculos com tabela.
 
 import json
 
-from commands.complements.mapper.tasks import links, skeleton
-from commands.complements.mapper_core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import links, skeleton
+from crivonansky_pack_mapper.core.task_types import TaskContext
 
 
 def _ctx(tmp_path, stack, files, extra=None):

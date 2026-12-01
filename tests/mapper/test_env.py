@@ -1,6 +1,6 @@
-from commands.complements.mapper_core.runner import ProcessResult
-from commands.complements.mapper.tasks import env
-from commands.complements.mapper_core.task_types import TaskContext
+from crivonansky_pack_mapper.core.runner import ProcessResult
+from crivonansky_pack_mapper.tasks import env
+from crivonansky_pack_mapper.core.task_types import TaskContext
 
 
 def _context(tmp_path):

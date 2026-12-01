@@ -63,11 +63,14 @@ def test_scripts_apontam_para_modulos_reais(pyproject):
         assert hasattr(import_module(module_path), attr), target
 
 
-def test_package_data_cobre_a_fixture(pyproject):
-    patterns = pyproject["tool"]["setuptools"]["package-data"][
-        "commands.complements.mapper"
+def test_pack_mapper_package_data_cobre_a_fixture():
+    """A fixture do mapper é package-data do pack, não do núcleo."""
+    with (ROOT / "packs" / "mapper" / "pyproject.toml").open("rb") as fh:
+        data = tomllib.load(fh)
+    patterns = data["tool"]["setuptools"]["package-data"][
+        "crivonansky_pack_mapper"
     ]
-    base = ROOT / "src" / "commands" / "complements" / "mapper"
+    base = ROOT / "packs" / "mapper" / "src" / "crivonansky_pack_mapper"
 
     matched = {
         path

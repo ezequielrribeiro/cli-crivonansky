@@ -2,9 +2,9 @@
 
 import os
 
-from commands.complements.mapper import evals
-from commands.complements.mapper_core.task_types import TaskContext
-from commands.complements.mapper.tasks import links, skeleton
+from crivonansky_pack_mapper import evals
+from crivonansky_pack_mapper.core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import links, skeleton
 
 
 def _ctx(tmp_path):

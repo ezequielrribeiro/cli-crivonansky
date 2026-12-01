@@ -2,8 +2,8 @@
 
 import pytest
 
-from commands.complements.mapper_core import catalog
-from commands.complements.mapper_core.task_types import TaskContext
+from crivonansky_pack_mapper.core import catalog
+from crivonansky_pack_mapper.core.task_types import TaskContext
 
 
 def _ctx(tmp_path):

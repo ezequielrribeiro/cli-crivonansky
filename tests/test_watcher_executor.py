@@ -11,7 +11,7 @@ import pytest
 from crivonansky_pack_watcher.core import config
 from crivonansky_pack_watcher.core import executor as executor_module
 from crivonansky_pack_watcher.core.executor import Executor
-from commands.complements.mapper_core.sinks import emit as mapper_emit
+from crivonansky_pack_mapper.core.sinks import emit as mapper_emit
 from crivonansky.bootstrap import build_executor
 from crivonansky.result_block import copy_to_clipboard
 

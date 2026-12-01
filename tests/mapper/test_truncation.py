@@ -1,6 +1,6 @@
 """Marcadores de truncamento explícitos, em fronteira de linha (T07)."""
 
-from commands.complements.mapper_core import formatter
+from crivonansky_pack_mapper.core import formatter
 
 
 def test_marker_shape_and_hint():

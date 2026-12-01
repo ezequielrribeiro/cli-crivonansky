@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from commands.complements.mapper import config_template, ops
-from commands.complements.mapper_core.runner import ProcessResult
-from commands.complements.mapper_core.task_types import TaskResult
+from crivonansky_pack_mapper import config_template, ops
+from crivonansky_pack_mapper.core.runner import ProcessResult
+from crivonansky_pack_mapper.core.task_types import TaskResult
 
 
 def test_config_template_renders_plugin_root(tmp_path):

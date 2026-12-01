@@ -11,12 +11,13 @@ import sys
 
 COMPLEMENTS = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "packs",
+    "mapper",
     "src",
-    "commands",
-    "complements",
+    "crivonansky_pack_mapper",
 )
-MAPPER = os.path.join(COMPLEMENTS, "mapper")
-CORE = os.path.join(COMPLEMENTS, "mapper_core")
+MAPPER = COMPLEMENTS
+CORE = os.path.join(COMPLEMENTS, "core")
 
 
 def _top_level_modules(folder):

@@ -2,10 +2,10 @@
 
 import pytest
 
-from commands.complements.mapper_core.runner import ProcessResult
-from commands.complements.mapper.tasks import jit, links
-from commands.complements.mapper_core.task_types import TaskContext
-from commands.complements.mapper_core.util import read_text
+from crivonansky_pack_mapper.core.runner import ProcessResult
+from crivonansky_pack_mapper.tasks import jit, links
+from crivonansky_pack_mapper.core.task_types import TaskContext
+from crivonansky_pack_mapper.core.util import read_text
 
 
 def _ctx(tmp_path, legacy=None):
@@ -101,6 +101,6 @@ def test_links_decodes_cp1252(tmp_path):
 def test_profile_encoding_reaches_tasks(tmp_path, encoding):
     ctx = _ctx(tmp_path, {"stack": "custom", "encoding": encoding})
 
-    from commands.complements.mapper.profiles import resolve_profile
+    from crivonansky_pack_mapper.profiles import resolve_profile
 
     assert resolve_profile(ctx.config).encoding == encoding

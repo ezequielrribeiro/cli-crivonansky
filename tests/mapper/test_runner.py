@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from commands.complements.mapper_core.runner import run_process
+from crivonansky_pack_mapper.core.runner import run_process
 
 
 def test_captures_stdout_stderr_and_exit_code():

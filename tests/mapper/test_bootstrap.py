@@ -2,7 +2,7 @@
 
 import sys
 
-from commands.complements.mapper_core import bootstrap
+from crivonansky_pack_mapper.core import bootstrap
 
 
 def test_ensure_deps_does_not_mutate_sys_path():

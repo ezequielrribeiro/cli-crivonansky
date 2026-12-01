@@ -2,13 +2,13 @@
 
 import pytest
 
-from commands.complements.mapper import filters
-from commands.complements.mapper.profiles import (
+from crivonansky_pack_mapper import filters
+from crivonansky_pack_mapper.profiles import (
     STACK_PROFILES,
     normalize_extension,
     resolve_profile,
 )
-from commands.complements.mapper.tasks import links
+from crivonansky_pack_mapper.tasks import links
 
 
 def test_default_profile_matches_php_mysql_behavior():

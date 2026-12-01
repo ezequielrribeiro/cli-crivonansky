@@ -1,6 +1,6 @@
 """Testes da extração de símbolos por linguagem (ast-grep + fallback)."""
 
-from commands.complements.mapper import astsym
+from crivonansky_pack_mapper import astsym
 
 
 def _names(source: str, path: str) -> set[str]:

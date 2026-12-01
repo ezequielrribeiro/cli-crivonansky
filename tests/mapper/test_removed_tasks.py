@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from commands.complements.mapper_core.catalog import get_task, load_tasks
-from commands.complements.mapper_core.task_types import TaskContext
-from commands.complements.mapper.tasks import jit
+from crivonansky_pack_mapper.core.catalog import get_task, load_tasks
+from crivonansky_pack_mapper.core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import jit
 
 ROOT = Path(__file__).resolve().parents[2]
-EXAMPLE = ROOT / "src" / "commands" / "complements" / "mapper" / "mapper.example.json"
+EXAMPLE = ROOT / "packs" / "mapper" / "src" / "crivonansky_pack_mapper" / "mapper.example.json"
 
 
 def test_removed_tasks_are_not_registered():

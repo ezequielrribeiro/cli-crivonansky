@@ -1,7 +1,7 @@
 import json
 
-from commands.complements.mapper.tasks import db
-from commands.complements.mapper_core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import db
+from crivonansky_pack_mapper.core.task_types import TaskContext
 
 
 def test_db_query_rejects_update():

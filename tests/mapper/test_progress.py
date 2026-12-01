@@ -2,7 +2,7 @@
 
 import os
 
-from commands.complements.mapper_core import progress
+from crivonansky_pack_mapper.core import progress
 
 
 def _reset(monkeypatch):

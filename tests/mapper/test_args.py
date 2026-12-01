@@ -2,7 +2,7 @@
 
 import pytest
 
-from commands.complements.mapper_core.args import (
+from crivonansky_pack_mapper.core.args import (
     extract_config,
     extract_globals,
     extract_project,

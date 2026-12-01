@@ -2,8 +2,8 @@
 
 import json
 
-from commands.complements.mapper.tasks import skeleton
-from commands.complements.mapper_core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import skeleton
+from crivonansky_pack_mapper.core.task_types import TaskContext
 
 
 def _context(tmp_path):

@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from commands.complements.mapper_core.args import parse_run_args
-from commands.complements.mapper_core.catalog import all_tasks, load_tasks
+from crivonansky_pack_mapper.core.args import parse_run_args
+from crivonansky_pack_mapper.core.catalog import all_tasks, load_tasks
 from crivonansky.packs.args import usage_line, usage_lines
 from crivonansky.packs.registry import discover
 
@@ -88,7 +88,7 @@ def test_task_params_are_reachable_as_kebab_flags():
 
 
 def test_mapper_help_does_not_advertise_param():
-    from commands.complements.mapper_core.packs import mapper_manifest
+    from crivonansky_pack_mapper.core.packs import mapper_manifest
 
     manifest = mapper_manifest()
     text = "\n".join(

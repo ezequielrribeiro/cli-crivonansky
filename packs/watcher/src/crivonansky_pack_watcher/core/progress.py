@@ -6,31 +6,24 @@ um sink registrado pela TUI (ou por ``stderr`` quando ele é um terminal).
 
 from __future__ import annotations
 
-import sys
+from crivonansky.packs import progress as host_progress
 
-_sink = None
+import sys
 
 
 def set_sink(callback) -> None:
-    global _sink
-    _sink = callback
+    host_progress.set_sink(callback)
 
 
 def clear_sink(callback=None) -> None:
-    global _sink
-    if callback is None or _sink == callback:
-        _sink = None
+    host_progress.clear_sink(callback)
 
 
 def publish(line: str) -> None:
     if not line:
         return
-    if _sink is not None:
-        try:
-            _sink(line)
-            return
-        except Exception:  # noqa: BLE001 - progresso nunca derruba o loop
-            pass
+    if host_progress.publish(line):
+        return
     stream = sys.stderr
     try:
         if stream is not None and stream.isatty():

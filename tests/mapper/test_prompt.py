@@ -3,10 +3,10 @@
 import sys
 import types
 
-from commands.complements.mapper_core.catalog import load_tasks
-from commands.complements.mapper_core.engine import MapperEngine
-from commands.complements.mapper_core.task_types import TaskContext
-from commands.complements.mapper.tasks import prompt
+from crivonansky_pack_mapper.core.catalog import load_tasks
+from crivonansky_pack_mapper.core.engine import MapperEngine
+from crivonansky_pack_mapper.core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import prompt
 
 
 def _config(tmp_path, sinks=("stdout",)):
@@ -142,7 +142,7 @@ def _write_config(tmp_path, sinks):
 
 
 def test_cli_prompt_copies_the_result_block(tmp_path, monkeypatch):
-    from commands.complements.mapper_core import cli
+    from crivonansky_pack_mapper.core import cli
 
     path = _write_config(tmp_path, ("stdout", "clipboard"))
     copied = _fake_clipboard(monkeypatch)
@@ -155,7 +155,7 @@ def test_cli_prompt_copies_the_result_block(tmp_path, monkeypatch):
 
 
 def test_cli_prompt_no_clipboard_keeps_the_clipboard_intact(tmp_path, monkeypatch):
-    from commands.complements.mapper_core import cli
+    from crivonansky_pack_mapper.core import cli
 
     path = _write_config(tmp_path, ("stdout", "clipboard"))
     copied = _fake_clipboard(monkeypatch)

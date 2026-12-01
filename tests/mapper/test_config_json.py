@@ -5,7 +5,7 @@ import json
 import pytest
 import yaml
 
-from commands.complements.mapper_core import config
+from crivonansky_pack_mapper.core import config
 
 
 def _write(path, data):

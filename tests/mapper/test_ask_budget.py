@@ -1,6 +1,6 @@
 """ask: orçamento por prioridade, rodapé de uso e ausência de notas (R0.5)."""
 
-from commands.complements.mapper import asking
+from crivonansky_pack_mapper import asking
 
 
 def test_default_context_has_no_notes():

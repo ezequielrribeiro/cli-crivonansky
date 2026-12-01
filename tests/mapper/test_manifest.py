@@ -3,9 +3,9 @@
 import os
 import subprocess
 
-from commands.complements.mapper import manifest
-from commands.complements.mapper_core.task_types import TaskContext
-from commands.complements.mapper.tasks import knowledge, links, skeleton
+from crivonansky_pack_mapper import manifest
+from crivonansky_pack_mapper.core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import knowledge, links, skeleton
 
 
 def _git(repo, *args):

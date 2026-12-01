@@ -4,10 +4,10 @@ import json
 import sys
 from types import SimpleNamespace
 
-from commands.complements.mapper_core import cli, packs
-from commands.complements.mapper_core.args import parse_run_args
-from commands.complements.mapper_core.task_types import TaskResult
-from commands.packs.mapper.handlers import ask as ask_handler
+from crivonansky_pack_mapper.core import cli, packs
+from crivonansky_pack_mapper.core.args import parse_run_args
+from crivonansky_pack_mapper.core.task_types import TaskResult
+from crivonansky_pack_mapper.handlers import ask as ask_handler
 from crivonansky.packs.dispatch import PackCommand
 
 
@@ -90,7 +90,7 @@ def test_single_no_clipboard_uses_stdout_sink(monkeypatch):
             return "ok", "success"
 
     monkeypatch.setattr(
-        "commands.complements.mapper_core.engine.MapperEngine", FakeEngine
+        "crivonansky_pack_mapper.core.engine.MapperEngine", FakeEngine
     )
 
     ok, _data = cli._single("mapper", None, "code:skeleton", {}, no_clipboard=True)
@@ -110,7 +110,7 @@ def test_single_keeps_config_sinks_by_default(monkeypatch):
             return "ok", "success"
 
     monkeypatch.setattr(
-        "commands.complements.mapper_core.engine.MapperEngine", FakeEngine
+        "crivonansky_pack_mapper.core.engine.MapperEngine", FakeEngine
     )
 
     cli._single("mapper", None, "code:skeleton", {})
@@ -125,7 +125,7 @@ def test_ask_no_clipboard_does_not_copy(monkeypatch, tmp_path):
             self.workspace = str(tmp_path)
 
     monkeypatch.setattr(
-        "commands.complements.mapper_core.engine.MapperEngine", FakeEngine
+        "crivonansky_pack_mapper.core.engine.MapperEngine", FakeEngine
     )
 
     class Boom:

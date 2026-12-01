@@ -3,10 +3,10 @@
 import json
 import os
 
-from commands.complements.mapper import audit
-from commands.complements.mapper_core.task_types import TaskContext
-from commands.complements.mapper.tasks import audit as audit_task
-from commands.complements.mapper.tasks import links, skeleton
+from crivonansky_pack_mapper import audit
+from crivonansky_pack_mapper.core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import audit as audit_task
+from crivonansky_pack_mapper.tasks import links, skeleton
 
 
 def _ctx(tmp_path):

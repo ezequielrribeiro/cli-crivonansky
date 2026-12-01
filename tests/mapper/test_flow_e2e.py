@@ -2,9 +2,9 @@
 
 import yaml
 
-from commands.complements.mapper_core.catalog import load_tasks
-from commands.complements.mapper_core.engine import MapperEngine
-from commands.complements.mapper_core.packs import manifests
+from crivonansky_pack_mapper.core.catalog import load_tasks
+from crivonansky_pack_mapper.core.engine import MapperEngine
+from crivonansky_pack_mapper.core.packs import manifests
 from crivonansky.packs.dispatch import PackCommand
 
 

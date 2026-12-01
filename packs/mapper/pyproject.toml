@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crivonansky-pack-mapper"
+version = "0.1.0"
+description = "Mapeamento de código-fonte e banco de dados (JIT + grafo)"
+requires-python = ">=3.10"
+dependencies = [
+  "pyperclip>=1.8",
+  "sqlglot>=30.0",
+]
+
+[project.entry-points."crivonansky.packs"]
+mapper = "crivonansky_pack_mapper.pack:PACK"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+crivonansky_pack_mapper = [
+  "fixture/*",
+  "fixture/*/*",
+  "fixture/*/*/*",
+  "fixture/*/*/*/*",
+  "*.ps1",
+  "*.json",
+  "*.txt",
+  "*.md",
+]
+
+[tool.crivonansky]
+command = "mapper"
+description = "Mapeamento de código-fonte e banco de dados (JIT + grafo)"
+api = ">=2,<3"
+config_section = "mapper"
+source_root = "src"

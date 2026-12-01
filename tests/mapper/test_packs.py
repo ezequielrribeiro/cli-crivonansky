@@ -6,8 +6,8 @@ from collections import Counter
 
 import pytest
 
-from commands.complements.mapper_core import packs
-from commands.complements.mapper_core.catalog import all_tasks, load_tasks
+from crivonansky_pack_mapper.core import packs
+from crivonansky_pack_mapper.core.catalog import all_tasks, load_tasks
 
 # Snapshot limpo no import do módulo: os testes de engine registram tarefas
 # ``test:*`` dentro das funções, então não contaminam este retrato.

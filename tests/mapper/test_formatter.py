@@ -1,4 +1,4 @@
-from commands.complements.mapper_core.formatter import (
+from crivonansky_pack_mapper.core.formatter import (
     collapse_repeats,
     format_result,
     mask_secrets,

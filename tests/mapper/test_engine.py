@@ -1,8 +1,8 @@
 import yaml
 
-from commands.complements.mapper_core.catalog import load_tasks, register
-from commands.complements.mapper_core.engine import MapperEngine
-from commands.complements.mapper_core.task_types import TaskResult, TaskSpec
+from crivonansky_pack_mapper.core.catalog import load_tasks, register
+from crivonansky_pack_mapper.core.engine import MapperEngine
+from crivonansky_pack_mapper.core.task_types import TaskResult, TaskSpec
 
 
 def _config(tmp_path):

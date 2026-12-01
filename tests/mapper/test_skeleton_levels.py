@@ -1,8 +1,8 @@
 """code:skeleton em níveis: índice, MAP.md, fatias por diretório e exclude (T08–T11)."""
 
-from commands.complements.mapper import filters
-from commands.complements.mapper_core.task_types import TaskContext
-from commands.complements.mapper.tasks import skeleton
+from crivonansky_pack_mapper import filters
+from crivonansky_pack_mapper.core.task_types import TaskContext
+from crivonansky_pack_mapper.tasks import skeleton
 
 
 def _ctx(tmp_path, legacy=None):

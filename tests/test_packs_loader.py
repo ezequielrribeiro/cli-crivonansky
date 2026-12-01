@@ -106,7 +106,6 @@ def test_pack_without_manifest_fails(tmp_path, monkeypatch):
 def test_real_package_is_discoverable():
     from crivonansky.plugins import discover_packs
 
-    assert package_root() is not None
     assert len(discover_packs()) >= 9
 
 

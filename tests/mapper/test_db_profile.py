@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from commands.complements.mapper_core.runner import ProcessResult
-from commands.complements.mapper.tasks import db
-from commands.complements.mapper_core.task_types import TaskContext
+from crivonansky_pack_mapper.core.runner import ProcessResult
+from crivonansky_pack_mapper.tasks import db
+from crivonansky_pack_mapper.core.task_types import TaskContext
 
 
 def _ctx(tmp_path, legacy):
@@ -190,7 +190,7 @@ def test_query_uses_profile_dialect(tmp_path, monkeypatch):
 
 
 def test_read_text_strips_utf8_bom(tmp_path):
-    from commands.complements.mapper_core.util import read_text
+    from crivonansky_pack_mapper.core.util import read_text
 
     dump = tmp_path / "dump.sql"
     dump.write_bytes(b"\xef\xbb\xbfCREATE TABLE x (id int);\n")

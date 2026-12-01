@@ -1,6 +1,6 @@
 """Hooks: default sem notas e migração de config antiga (R0.7)."""
 
-from commands.complements.mapper import hooks
+from crivonansky_pack_mapper import hooks
 
 
 def _config(tmp_path, tasks=None):

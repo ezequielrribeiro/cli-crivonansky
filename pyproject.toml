@@ -67,18 +67,6 @@ exclude = ["*vendor*", "*.venv*", "*tests*"]
 [tool.setuptools.dynamic]
 version = { attr = "crivonansky.version.__version__" }
 
-[tool.setuptools.package-data]
-# Fixture do mapper: dados versionados que o wheel precisa carregar.
-"commands.complements.mapper" = [
-  "fixture/*",
-  "fixture/*/*",
-  "fixture/*/*/*",
-  "fixture/*/*/*/*",
-  "*.ps1",
-  "requirements.txt",
-  "README.md",
-]
-
 [tool.pytest.ini_options]
 # Dev/testes: o pacote vive em src/ e não é instalado no venv do projeto.
 pythonpath = ["src"]

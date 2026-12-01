@@ -1,6 +1,6 @@
 """O bloco ``crivonansky-result`` do core deve bater com o do mapper."""
 
-from commands.complements.mapper_core import formatter
+from crivonansky_pack_mapper.core import formatter
 from crivonansky import result_block
 
 

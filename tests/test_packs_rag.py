@@ -9,11 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from commands.complements.mapper import asking
+from crivonansky_pack_mapper import asking
 from crivonansky_pack_rag.core import client, ingest, prompt
 from crivonansky_pack_rag.core import serve as serve_core
 from crivonansky_pack_rag.core import sources as rag_sources
-from commands.packs.mapper.handlers import ask as mapper_ask
+from crivonansky_pack_mapper.handlers import ask as mapper_ask
 from crivonansky_pack_rag.handlers import ask as ask_handler
 from crivonansky.bootstrap import build_executor
 

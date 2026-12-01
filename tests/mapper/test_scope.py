@@ -4,11 +4,11 @@ import json
 import re
 from pathlib import Path
 
-from commands.complements.mapper_core.catalog import all_tasks, load_tasks
-from commands.complements.mapper_core.packs import mapper_manifest
+from crivonansky_pack_mapper.core.catalog import all_tasks, load_tasks
+from crivonansky_pack_mapper.core.packs import mapper_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMANDS = ROOT / "src" / "commands"
+COMMANDS = ROOT / "packs" / "mapper" / "src" / "crivonansky_pack_mapper"
 
 REMOVED_TASKS = {
     "shell:run",
@@ -70,9 +70,7 @@ def test_no_imports_of_removed_modules():
         re.MULTILINE,
     )
     offenders = []
-    for path in list((COMMANDS / "complements" / "mapper").rglob("*.py")) + list(
-        (COMMANDS / "complements" / "mapper_core").rglob("*.py")
-    ) + list((COMMANDS / "packs" / "mapper").rglob("*.py")):
+    for path in COMMANDS.rglob("*.py"):
         if "vendor" in path.parts or ".venv" in path.parts:
             continue
         if pattern.search(path.read_text(encoding="utf-8")):
@@ -81,7 +79,7 @@ def test_no_imports_of_removed_modules():
 
 
 def test_example_config_is_json_without_out_of_scope_keys():
-    path = COMMANDS / "complements" / "mapper" / "mapper.example.json"
+    path = COMMANDS / "mapper.example.json"
     data = json.loads(path.read_text(encoding="utf-8"))
 
     for key in ("state", "watch", "cli", "patch", "pipelines", "rag"):

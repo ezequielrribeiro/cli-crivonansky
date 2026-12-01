@@ -7,9 +7,10 @@ from crivonansky.run import task, series
 SCRIPT_DIR = Path(__file__).resolve().parent / "scripts" / "maintenance"
 FIXTURE_DIR = (
     Path(__file__).resolve().parent
-    / "commands"
-    / "complements"
+    / "packs"
     / "mapper"
+    / "src"
+    / "crivonansky_pack_mapper"
     / "fixture"
     / "exemplo-locadora"
 )

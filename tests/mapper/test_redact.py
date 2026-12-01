@@ -1,6 +1,6 @@
 """Redação de dados pessoais, segredos e colunas (T01/T02)."""
 
-from commands.complements.mapper_core import redact
+from crivonansky_pack_mapper.core import redact
 
 
 def _policy(**kw):
