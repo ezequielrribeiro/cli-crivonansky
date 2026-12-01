@@ -144,6 +144,62 @@ crivonansky docker env list      # o "/" inicial é opcional
 - `/mapper` precisa de um venv próprio: `/mapper install` (cria
   `state/packs/mapper/.venv`).
 
+## Desenvolver um pack
+
+Um pack é um pacote independente com `pyproject.toml` + `crivonansky-pack.json` +
+`src/crivonansky_pack_<nome>/`. O fluxo:
+
+1. **Scaffold** — cria manifesto, pyproject, entry point e um handler de exemplo:
+
+   ```text
+   /dev plugin --name meu-pack
+   ```
+
+2. **Implementar** — edite `packs/meu-pack/src/crivonansky_pack_meu_pack/pack.py`
+   (subcomandos) e `handlers/`.
+
+3. **Testar em dev** — o `run.ps1` exporta `CRIVONANSKY_PACKS=packs`, então o pack
+   aparece em `/help` sem instalar. Para instalar no store:
+
+   ```text
+   /pack install --ref packs/meu-pack --force
+   /pack doctor
+   ```
+
+4. **Gerar o `.crivopack`**:
+
+   ```text
+   /dev pack --name meu-pack
+   # → packs/meu-pack/dist/meu-pack-0.1.0.crivopack
+   ```
+
+   Sem TUI (funciona em qualquer versão):
+
+   ```powershell
+   python -m crivonansky.crivopack packs/meu-pack -o dist/meu-pack-0.1.0.crivopack
+   ```
+
+5. **Distribuir/instalar** em outra máquina:
+
+   ```text
+   /pack install --ref dist/meu-pack-0.1.0.crivopack
+   ```
+
+6. **Nova versão** — mude `version` em `pyproject.toml` **e** em
+   `crivonansky-pack.json` (o `.crivopack` lê o json), gere de novo e instale com
+   `--force`.
+
+7. **Remover** — `/pack remove --name meu-pack [--purge]` (`--purge` apaga também
+   `state/workspace/meu-pack`).
+
+> O `.crivopack` não resolve dependências: se o pack usar bibliotecas extras,
+> instale-as no interpretador (ou mantenha um venv próprio, como o `/mapper` faz em
+> `state/packs/mapper/.venv`). Declare-as em `pyproject.toml` para documentação.
+>
+> O `/dev pack` foi adicionado depois do `v0.1.0`; na versão publicada use
+> `python -m crivonansky.crivopack`. No checkout, `pip install -e ".[dev]"` habilita
+> `/dev pack`.
+
 ## Onde ficam os dados
 
 Tudo em `state_dir()` = `%LOCALAPPDATA%\crivonansky` (ou `CRIVONANSKY_HOME`):

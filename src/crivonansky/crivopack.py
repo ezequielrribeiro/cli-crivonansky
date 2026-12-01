@@ -43,9 +43,9 @@ def build(source_dir: str | Path, out_path: str | Path | None = None) -> Path:
 
     meta = dict(meta)
     meta["source_root"] = ""
+    version = meta.get("version") or "0.0.0"
     if out_path is None:
-        version = meta.get("version") or "0.0.0"
-        out_path = source.parent.parent / "dist" / f"{meta['command']}-{version}.crivopack"
+        out_path = source / "dist" / f"{meta['command']}-{version}.crivopack"
     target = Path(out_path)
     target.parent.mkdir(parents=True, exist_ok=True)
 

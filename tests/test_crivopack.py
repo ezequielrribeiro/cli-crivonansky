@@ -85,3 +85,34 @@ def test_build_skips_egg_info(tmp_path):
 
     assert "demo_pkg/__init__.py" in names
     assert not any("egg-info" in name for name in names)
+
+
+def test_dev_pack_builds_archive_for_a_repo_pack(tmp_path, monkeypatch):
+    from crivonansky_pack_dev.handlers import pack as dev_pack
+
+    monkeypatch.chdir(ROOT)
+    out = tmp_path / "llm.crivopack"
+
+    ok, data = dev_pack.run(None, {"name": "llm", "out": str(out), "force": False})
+
+    assert ok is True, data
+    assert out.is_file()
+    assert data["command"] == "llm"
+    assert data["version"] == "0.1.0"
+
+
+def test_dev_pack_rejects_missing_pack(tmp_path, monkeypatch):
+    from crivonansky_pack_dev.handlers import pack as dev_pack
+
+    monkeypatch.chdir(tmp_path)
+    ok, data = dev_pack.run(
+        None,
+        {
+            "name": "nao-existe",
+            "out": str(tmp_path / "x.crivopack"),
+            "force": False,
+        },
+    )
+
+    assert ok is False
+    assert "não encontrado" in data["error"]

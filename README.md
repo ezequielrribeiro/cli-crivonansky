@@ -58,6 +58,10 @@ o workflow de release publica em tags `v*`. Guia completo (download, instalaçã
 packs, dados, atualização e rollback) em
 [`docs/instalacao.md`](docs/instalacao.md).
 
+Para criar um pack próprio: `/dev plugin --name <nome>` gera o pacote e
+`/dev pack --name <nome>` gera o `.crivopack`. Passo a passo em
+[`docs/instalacao.md`](docs/instalacao.md).
+
 ## Execução
 
 ```bash

@@ -43,5 +43,15 @@ PACK = PackManifest(
                 Option("root", default="packs", metavar="dir", help="diretório destino"),
             ),
         ),
+        "pack": SubCommand(
+            "",
+            "crivonansky_pack_dev.handlers.pack:run",
+            "Gera o .crivopack de um pack (instalação offline)",
+            options=(
+                Option("name", required=True, metavar="nome", help="pasta do pack ou nome em packs/"),
+                Option("out", metavar="arquivo", help="destino (default: <pack>/dist/<cmd>-<versão>.crivopack)"),
+                Option("force", type="bool", help="sobrescreve o destino"),
+            ),
+        ),
     },
 )
