@@ -1,6 +1,6 @@
 # W1 — Execução detalhada: SDK `crivonansky`, layout `src/` e caminhos
 
-**Status:** pronto para executar (W0 concluída em 30/11/2026)
+**Status:** concluída (30/11/2026) — C1..C4 commitados, tag `w1-sdk`
 **Pré-requisito:** W0 — `pyproject.toml`, `core/version.py`, CI, 565 testes verdes.
 **Resultado da fase:** `python -m crivonansky` funcionando de qualquer diretório,
 imports `crivonansky.*`, shim `core` de um ciclo, `paths.py`/state dir e
