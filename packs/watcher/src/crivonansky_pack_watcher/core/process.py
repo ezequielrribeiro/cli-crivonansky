@@ -312,7 +312,7 @@ def start(
     command = [
         _python(),
         "-m",
-        "commands.complements.watcher_core.daemon",
+        "crivonansky_pack_watcher.core.daemon",
         "--spec",
         paths["spec"],
     ]

@@ -1,0 +1,11 @@
+{
+  "command": "rag",
+  "package": "crivonansky_pack_rag",
+  "entry": "crivonansky_pack_rag.pack:PACK",
+  "api": ">=2,<3",
+  "version": "0.1.0",
+  "description": "Cliente multi-fonte de RAG (HTTP para o backend)",
+  "platform": "",
+  "config_section": "rag",
+  "source_root": "src"
+}

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crivonansky-pack-watcher"
+version = "0.1.0"
+description = "Observadores de clipboard e pasta"
+requires-python = ">=3.10"
+dependencies = ["pyperclip>=1.8"]
+
+[project.entry-points."crivonansky.packs"]
+watcher = "crivonansky_pack_watcher.pack:PACK"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.crivonansky]
+command = "watcher"
+description = "Observadores de clipboard e pasta"
+api = ">=2,<3"
+config_section = "watcher"
+source_root = "src"

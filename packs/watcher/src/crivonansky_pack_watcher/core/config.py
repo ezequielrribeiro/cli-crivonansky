@@ -10,15 +10,12 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field, replace
 
+from crivonansky import paths
 from crivonansky.packs.config import config_path, load_config
 
-PROJECT_ROOT = os.path.dirname(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-)
-
-DEFAULT_WORKSPACE = os.path.join(
-    PROJECT_ROOT, "commands", "complements", "watcher", "workspace"
-)
+def default_workspace() -> str:
+    """Workspace padrão no state dir (resolvido a cada chamada)."""
+    return str(paths.pack_state_dir("watcher") / "workspace")
 
 DEFAULT_INCLUDE = ("*.md", "*.txt")
 DEFAULT_EXCLUDE = ("*.part", "*.crdownload", "*.tmp")
@@ -102,7 +99,7 @@ class Settings:
     """Configuração efetiva do watcher."""
 
     default: str = "clip"
-    workspace: str = DEFAULT_WORKSPACE
+    workspace: str = field(default_factory=default_workspace)
     allow_write: bool = False
     allow_destructive: bool = False
     allow_commands: tuple[str, ...] = ()
@@ -280,7 +277,7 @@ def _settings_from_node(
     workspace = (
         resolve(configured_workspace, base)
         if configured_workspace
-        else DEFAULT_WORKSPACE
+        else default_workspace()
     )
 
     return Settings(
@@ -460,7 +457,7 @@ def settings_from_dict(data: dict) -> Settings:
     }
     return Settings(
         default=str(data.get("default") or "clip"),
-        workspace=str(data.get("workspace") or DEFAULT_WORKSPACE),
+        workspace=str(data.get("workspace") or default_workspace()),
         allow_write=bool(data.get("allow_write")),
         allow_destructive=bool(data.get("allow_destructive")),
         allow_commands=tuple(data.get("allow_commands") or ()),

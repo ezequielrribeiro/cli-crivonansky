@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import os
 
-from commands.complements.watcher_core import config, process
-from commands.complements.watcher_core.executor import ExecutionResult
-from commands.complements.watcher_core.logs import EventLogger
-from commands.complements.watcher_core.loop import WatcherLoop
-from commands.complements.watcher_core.sources import Event, FolderSource
-from commands.complements.watcher_core.state import read_json
+from crivonansky_pack_watcher.core import config, process
+from crivonansky_pack_watcher.core.executor import ExecutionResult
+from crivonansky_pack_watcher.core.logs import EventLogger
+from crivonansky_pack_watcher.core.loop import WatcherLoop
+from crivonansky_pack_watcher.core.sources import Event, FolderSource
+from crivonansky_pack_watcher.core.state import read_json
 
 
 class FakeSource:

@@ -10,11 +10,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from crivonansky import paths
 from crivonansky.packs.config import config_path, load_config
-
-PROJECT_ROOT = os.path.dirname(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-)
 
 DEFAULT_RAW = "data/raw"
 DEFAULT_TOP_K = 5
@@ -122,8 +119,8 @@ def resolve(value: str | None, base: str) -> str:
 def workspace(config: dict | None = None, *, create: bool = True) -> str:
     node = section(config)
     configured = node.get("workspace")
-    path = resolve(configured, config_base_dir()) if configured else os.path.join(
-        PROJECT_ROOT, "commands", "complements", "rag", "workspace"
+    path = resolve(configured, config_base_dir()) if configured else str(
+        paths.pack_state_dir("rag")
     )
     if create:
         os.makedirs(path, exist_ok=True)

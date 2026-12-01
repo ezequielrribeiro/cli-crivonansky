@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 
-from commands.complements.watcher_core import process
-from commands.complements.watcher_core.sources import Event
+from crivonansky_pack_watcher.core import process
+from crivonansky_pack_watcher.core.sources import Event
 from crivonansky.bootstrap import build_executor
 
 

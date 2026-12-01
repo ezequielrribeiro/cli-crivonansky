@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rich.markup import escape
 
-from commands.complements.watcher_core import config, process
+from crivonansky_pack_watcher.core import config, process
 
 from . import common
 

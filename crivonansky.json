@@ -20,11 +20,20 @@
     "default_intent": "write",
     "commands": {},
     "deny_patterns": [],
-    "allowed_roots": ["."],
+    "allowed_roots": [
+      "."
+    ],
     "redact": {
       "enabled": true,
-      "patterns": ["cpf", "cnpj", "email", "telefone"],
-      "apply_to": ["mcp"]
+      "patterns": [
+        "cpf",
+        "cnpj",
+        "email",
+        "telefone"
+      ],
+      "apply_to": [
+        "mcp"
+      ]
     },
     "shortcuts": {},
     "log": ""
@@ -37,7 +46,6 @@
   },
   "watcher": {
     "default": "clip",
-    "workspace": "commands/complements/watcher/workspace",
     "allow_write": false,
     "allow_destructive": false,
     "allow_commands": [],

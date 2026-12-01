@@ -3,7 +3,7 @@
 from crivonansky.packs.args import Action, Option
 from crivonansky.packs.manifest import PackManifest, SubCommand
 
-_HANDLERS = "commands.packs.watcher.handlers"
+_HANDLERS = "crivonansky_pack_watcher.handlers"
 
 NAME = Option("name", metavar="nome", help="Nome da instância/preset")
 TIMEOUT = Option(

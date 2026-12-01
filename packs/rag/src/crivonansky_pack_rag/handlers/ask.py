@@ -7,8 +7,8 @@ import io
 
 from rich.markup import escape
 
-from commands.complements.rag_core import client, prompt, render
-from commands.complements.rag_core.sources import (
+from crivonansky_pack_rag.core import client, prompt, render
+from crivonansky_pack_rag.core.sources import (
     RagConfigError,
     get_source,
     load_sources,

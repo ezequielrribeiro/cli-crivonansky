@@ -2,8 +2,8 @@
 
 from rich.markup import escape
 
-from commands.complements.rag_core import ingest
-from commands.complements.rag_core.sources import (
+from crivonansky_pack_rag.core import ingest
+from crivonansky_pack_rag.core.sources import (
     RagConfigError,
     existing_backend,
     get_source,

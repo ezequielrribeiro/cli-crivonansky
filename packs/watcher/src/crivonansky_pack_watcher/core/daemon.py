@@ -1,6 +1,6 @@
 """Entrypoint do processo destacado do watcher.
 
-Sobe com ``python -m commands.complements.watcher_core.daemon --spec <arquivo>``.
+Sobe com ``python -m crivonansky_pack_watcher.core.daemon --spec <arquivo>``.
 O spec é um retrato da fonte e das flags no momento do ``start``.
 """
 

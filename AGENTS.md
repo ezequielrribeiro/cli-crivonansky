@@ -16,7 +16,7 @@
 - **`src/crivonansky/packs/`** — pack infrastructure: `manifest.py` (`PackManifest`/`SubCommand`), `dispatch.py` (`PackCommand`), `registry.py` (compatibilidade do layout legado) and `config.py` (`crivonansky.json` + `crivonansky.local.json`, stdlib JSON). Shared helpers in `helpers/` (`proc.py`: PowerShell/Docker; `markdown.py`: HTML→Markdown). One command per domain, handlers imported lazily.
 - **`src/crivonansky/plugins/`** — descoberta de packs (`discover_packs`): builtins, layout legado (`commands.packs`), `--pack-dir`/`CRIVONANSKY_PACKS`, entry points do grupo `crivonansky.packs` e store em `state/packs`; `schema.py` valida o `crivonansky-pack.json`/`[tool.crivonansky]` (api, platform, entry).
 - **`src/crivonansky/commands/`** — packs embutidos no SDK (`/pack`: list/install/remove/update/doctor); sempre disponíveis, sem instalação.
-- **`packs/`** — packs como distribuições independentes (`pyproject.toml` + `crivonansky-pack.json` + `src/crivonansky_pack_<nome>/`): `/llm`, `/docker`, `/web`, `/dev`, `/db` e `/desktop` já migrados; `/mapper`, `/rag` e `/watcher` ainda vivem em `src/commands/packs/` (W4).
+- **`packs/`** — packs como distribuições independentes (`pyproject.toml` + `crivonansky-pack.json` + `src/crivonansky_pack_<nome>/`): `/llm`, `/docker`, `/web`, `/dev`, `/db`, `/desktop`, `/rag` e `/watcher` já migrados; `/mapper` ainda vive em `src/commands/packs/` (W4b).
 - **TUI** (`src/crivonansky/cli/app.py` + `log.py` + `logo.py`) — Textual app. Built-in commands `/clear` and `/quit` are handled in TUI, not as plugins. No `on_mount`, `logo.banner()` é escrito no log como texto inicial (arte em caracteres do boneco com cigarro escorado no nome estilizado — versão compacta em telas estreitas — seguida da dica de `/help`); o cabeçalho exibe só o título. Dropdown on `/` key (with descriptions and `Tab` completion), history with `↑`/`↓` (persisted via `platformdirs`; override with `CRIVONANSKY_HISTORY`). A barra de comando é um `TextArea` com quebra automática de linha (`Enter` envia, `Tab` completa); o histórico abre do último comando digitado para o primeiro. `WrappingRichLog` wraps at the panel width, re-renders on resize (reflow), pauses auto-scroll on wheel-up and adds search (`Ctrl+F`), save (`Ctrl+S`), end (`F2`), wrap toggle (`F4`) and clear (`Ctrl+L`). Output export honors `CRIVONANSKY_OUTPUT_DIR`.
 - **Config files**: `crivonansky.json` na raiz é o default de desenvolvimento (o `run.ps1` exporta `CRIVONANSKY_CONFIG`); a config efetiva do usuário vive em `state_dir()/crivonansky.json`, com o overlay `crivonansky.local.json` ao lado.
 - **`src/crivonansky/paths.py`** — `state_dir()` (`CRIVONANSKY_HOME` ou platformdirs), `config_file()`, `pack_state_dir()`, `packs_store_dir()`, `runtime_dir()`. O pacote instalado é read-only; escrita sempre no state dir.
@@ -36,8 +36,8 @@
 | `/dev` | `packs/dev/src/crivonansky_pack_dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de pacote de plugin (`plugin`) |
 | `/llm` | `packs/llm/src/crivonansky_pack_llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
 | `/mapper` | `src/commands/packs/mapper/pack.py` | Pack único de **mapeamento** (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `src/commands/complements/mapper{,_core}/` |
-| `/rag` | `src/commands/packs/rag/pack.py` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` e `ask`. Biblioteca em `src/commands/complements/rag_core/` |
-| `/watcher` | `src/commands/packs/watcher/pack.py` | Observadores genéricos: `list`, `clip` (`start\|stop\|status`), `folder` (`start\|stop\|status`) e `run`. Executa blocos `crivonansky` com a política global do MCP. Biblioteca em `src/commands/complements/watcher_core/` |
+| `/rag` | `packs/rag/src/crivonansky_pack_rag/pack.py` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` e `ask`. Biblioteca em `crivonansky_pack_rag/core/` |
+| `/watcher` | `packs/watcher/src/crivonansky_pack_watcher/pack.py` | Observadores genéricos: `list`, `clip` (`start\|stop\|status`), `folder` (`start\|stop\|status`) e `run`. Executa blocos `crivonansky` com a política global do MCP. Biblioteca em `crivonansky_pack_watcher/core/` |
 
 ## Mapper plugin (`/mapper`)
 
@@ -163,12 +163,12 @@ in `/mapper`; `/rag` covers manuals, tickets, wikis and other documents.
 
 | File | Responsibility |
 |---|---|
-| `src/commands/packs/rag/pack.py` + `handlers/` | `/rag list`, `import`, `sync`, `search`, `serve` (`start`/`stop`/`status`) and `ask` |
-| `src/commands/complements/rag_core/sources.py` | Reads `rag.sources`, resolves `path`/`python`/inbox and merges `doc_types` |
-| `src/commands/complements/rag_core/client.py` | `GET /health` and `POST /api/search` (stdlib `urllib`) |
-| `src/commands/complements/rag_core/ingest.py` | `import` (staging) → `publish` (`data/raw/<doc_type>/<prefix>/<kind>`) → `main.py ingest` |
-| `src/commands/complements/rag_core/serve.py` | start/stop/status of the backend process per source (pid/log in `workspace/runs/`) |
-| `src/commands/complements/rag_core/prompt.py`, `render.py` | `ask` budget and result rendering |
+| `packs/rag/src/crivonansky_pack_rag/pack.py` + `handlers/` | `/rag list`, `import`, `sync`, `search`, `serve` (`start`/`stop`/`status`) and `ask` |
+| `crivonansky_pack_rag/core/sources.py` | Reads `rag.sources`, resolves `path`/`python`/inbox and merges `doc_types` |
+| `crivonansky_pack_rag/core/client.py` | `GET /health` and `POST /api/search` (stdlib `urllib`) |
+| `crivonansky_pack_rag/core/ingest.py` | `import` (staging) → `publish` (`data/raw/<doc_type>/<prefix>/<kind>`) → `main.py ingest` |
+| `crivonansky_pack_rag/core/serve.py` | start/stop/status of the backend process per source (pid/log in `runs/`) |
+| `crivonansky_pack_rag/core/prompt.py`, `render.py` | `ask` budget and result rendering |
 | `requirements-rag.txt` | Documents the boundary: no CLI dependency; the backend keeps its own venv |
 
 Contract:
@@ -188,7 +188,7 @@ Notes:
   `raw_prefix` and `doc_types`; `rag.default` selects the source when `--source` is
   omitted. Machine paths belong in `crivonansky.local.json`.
 - `import` copies `.md`/`.txt`/`.pdf`/`.json` into
-  `src/commands/complements/rag/workspace/sources/<source>/inbox/<kind>/` (gitignored);
+  `state/workspace/rag/sources/<source>/inbox/<kind>/` (gitignored);
   `--kind tickets` converts `tickets.json` to Markdown. `sync` mirrors the staging into
   the backend and runs `python main.py ingest [--full]`.
 - The pack uses only the stdlib. `sync` and `serve start` require a local backend
@@ -207,14 +207,14 @@ fontes são desacoplados para permitir novas origens depois.
 
 | File | Responsibility |
 |---|---|
-| `src/commands/packs/watcher/pack.py` + `handlers/` | Entrada do `/watcher`: `list`, `clip`, `folder` e `run` |
-| `src/commands/complements/watcher_core/config.py` | Seção `watcher`, presets, paths do workspace e serialização do spec |
-| `src/commands/complements/watcher_core/blocks.py` | Extração/parsing dos fences `crivonansky` (linhas de comando; sem YAML) |
-| `src/commands/complements/watcher_core/sources.py` | `ClipboardSource` e `FolderSource` (polling, settle, include/exclude) |
-| `src/commands/complements/watcher_core/rules.py` | Regras `blocks`/`command`/`ignore` e placeholders `{file}`, `{file_q}`, ... |
-| `src/commands/complements/watcher_core/executor.py` | Política global, injeção de `--yes`/`--no-clipboard`, subprocesso, redact |
-| `src/commands/complements/watcher_core/loop.py` | Loop, dedupe, estado, logs e resultado no clipboard (opt-in) |
-| `src/commands/complements/watcher_core/process.py`, `daemon.py` | Processo destacado, PID/stop/log, `--foreground` e `status` |
+| `packs/watcher/src/crivonansky_pack_watcher/pack.py` + `handlers/` | Entrada do `/watcher`: `list`, `clip`, `folder` e `run` |
+| `crivonansky_pack_watcher/core/config.py` | Seção `watcher`, presets, paths do workspace e serialização do spec |
+| `crivonansky_pack_watcher/core/blocks.py` | Extração/parsing dos fences `crivonansky` (linhas de comando; sem YAML) |
+| `crivonansky_pack_watcher/core/sources.py` | `ClipboardSource` e `FolderSource` (polling, settle, include/exclude) |
+| `crivonansky_pack_watcher/core/rules.py` | Regras `blocks`/`command`/`ignore` e placeholders `{file}`, `{file_q}`, ... |
+| `crivonansky_pack_watcher/core/executor.py` | Política global, injeção de `--yes`/`--no-clipboard`, subprocesso, redact |
+| `crivonansky_pack_watcher/core/loop.py` | Loop, dedupe, estado, logs e resultado no clipboard (opt-in) |
+| `crivonansky_pack_watcher/core/process.py`, `daemon.py` | Processo destacado, PID/stop/log, `--foreground` e `status` |
 | `requirements-watcher.txt` | `pyperclip` (somente para o clipboard) |
 
 Contrato:
@@ -229,7 +229,7 @@ Contrato:
 - Blocos são **linhas de comando** (`/docker env list`), não o YAML antigo de
   `harness: 1 / task:`; não há shell.
 - `start` sobe um processo destacado por padrão (`--foreground` para depuração);
-  PID, stop file, spec e logs ficam em `src/commands/complements/watcher/workspace/`
+  PID, stop file, spec e logs ficam em `state/workspace/watcher/`
   (gitignored), com `runs/` e `state/`.
 - `clip` ignora o conteúdo inicial do clipboard e blocos `crivonansky-result`;
   `folder` espera `settle_ms`, aplica a primeira regra e nunca move/apaga arquivos.

@@ -2,8 +2,8 @@
 
 from rich.markup import escape
 
-from commands.complements.rag_core import client, render
-from commands.complements.rag_core import sources as sources_core
+from crivonansky_pack_rag.core import client, render
+from crivonansky_pack_rag.core import sources as sources_core
 
 
 def run(pack, parsed):

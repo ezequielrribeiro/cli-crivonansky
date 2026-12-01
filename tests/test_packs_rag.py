@@ -10,11 +10,11 @@ from types import SimpleNamespace
 import pytest
 
 from commands.complements.mapper import asking
-from commands.complements.rag_core import client, ingest, prompt
-from commands.complements.rag_core import serve as serve_core
-from commands.complements.rag_core import sources as rag_sources
+from crivonansky_pack_rag.core import client, ingest, prompt
+from crivonansky_pack_rag.core import serve as serve_core
+from crivonansky_pack_rag.core import sources as rag_sources
 from commands.packs.mapper.handlers import ask as mapper_ask
-from commands.packs.rag.handlers import ask as ask_handler
+from crivonansky_pack_rag.handlers import ask as ask_handler
 from crivonansky.bootstrap import build_executor
 
 
@@ -337,6 +337,7 @@ def test_search_json_output_is_valid_json(tmp_path, monkeypatch):
 
     output = executor.execute("/rag search --query login --json")
 
+    assert output.startswith("{"), output
     payload = json.loads(output)
     assert payload["count"] == 1
     assert payload["results"][0]["page_content"] == "[trecho]"

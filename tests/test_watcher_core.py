@@ -7,8 +7,8 @@ import os
 
 import pytest
 
-from commands.complements.watcher_core import blocks, config, rules, state
-from commands.complements.watcher_core.sources import (
+from crivonansky_pack_watcher.core import blocks, config, rules, state
+from crivonansky_pack_watcher.core.sources import (
     ClipboardSource,
     FolderSource,
     build_source,

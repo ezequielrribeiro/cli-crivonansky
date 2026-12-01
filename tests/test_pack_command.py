@@ -66,8 +66,10 @@ def _cleanup(root):
     import importlib
     import sys
 
+    # Só os packs criados por estes testes; apagar outros crivonansky_pack_*
+    # invalidaria módulos já importados por outros arquivos de teste.
     for name in list(sys.modules):
-        if name.startswith(("crivo_", "crivonansky_pack_")):
+        if name.startswith("crivo_") or name.startswith("crivonansky_pack_demo"):
             del sys.modules[name]
     prefix = str(root)
     sys.path[:] = [item for item in sys.path if not item.startswith(prefix)]

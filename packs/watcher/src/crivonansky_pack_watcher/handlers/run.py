@@ -6,8 +6,8 @@ import os
 
 from rich.markup import escape
 
-from commands.complements.watcher_core import blocks, config
-from commands.complements.watcher_core.executor import Executor
+from crivonansky_pack_watcher.core import blocks, config
+from crivonansky_pack_watcher.core.executor import Executor
 
 MAX_FILE_CHARS = 1_000_000
 

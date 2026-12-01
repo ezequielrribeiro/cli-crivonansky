@@ -1,0 +1,11 @@
+{
+  "command": "watcher",
+  "package": "crivonansky_pack_watcher",
+  "entry": "crivonansky_pack_watcher.pack:PACK",
+  "api": ">=2,<3",
+  "version": "0.1.0",
+  "description": "Observadores de clipboard e pasta",
+  "platform": "",
+  "config_section": "watcher",
+  "source_root": "src"
+}

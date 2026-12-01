@@ -7,8 +7,8 @@ import os
 
 from rich.markup import escape
 
-from commands.complements.watcher_core import config, process
-from commands.complements.watcher_core.sources import clipboard_available
+from crivonansky_pack_watcher.core import config, process
+from crivonansky_pack_watcher.core.sources import clipboard_available
 
 
 def _check(source) -> str:

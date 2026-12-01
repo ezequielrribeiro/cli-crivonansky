@@ -3,7 +3,7 @@
 from crivonansky.packs.args import Action, Option
 from crivonansky.packs.manifest import PackManifest, SubCommand
 
-_HANDLERS = "commands.packs.rag.handlers"
+_HANDLERS = "crivonansky_pack_rag.handlers"
 
 SOURCE_OPTION = Option(
     "source", metavar="fonte", help="Fonte de RAG (padrão: rag.default)"
