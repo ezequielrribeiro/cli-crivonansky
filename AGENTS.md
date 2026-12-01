@@ -2,9 +2,12 @@
 
 ## Entrypoint & Run
 
-- Entry: `python -m crivonansky` (`src/crivonansky/cli/run.py`) — bootstraps registry, context, loader, executor (via `src/crivonansky/bootstrap.py:build_executor()`), then launches TUI.
+- Entry: `python -m crivonansky` (`src/crivonansky/cli/run.py`) — bootstrap do runtime, registry, context, loader e executor (via `src/crivonansky/factory.py:build_executor()`), e então a TUI.
 - REST API entry: `api_server.py` — FastAPI server exposing command execution over HTTP. Run via `python api_server.py` (or `.\api.ps1` which activates `.venv` first). Options: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload`.
 - Run: `python -m crivonansky` (ou `.\run.ps1`: ativa `.venv`, exporta `PYTHONPATH=src`/`CRIVONANSKY_PACKS` e roda `migrate` antes do comando).
+- Primeira execução: `crivonansky/bootstrap/` garante as dependências base (venv em `state/runtime/venv`, marker com hash de versão/deps, lock e rename atômico) e re-executa. `--no-bootstrap` / `CRIVONANSKY_NO_BOOTSTRAP=1` desligam; `CRIVONANSKY_WHEELHOUSE` instala offline.
+- Launchers: `crivonansky.cmd`, `crivonansky.ps1` e o stub `Crivonansky.exe` (`scripts/build_exe.ps1`, PyInstaller): só localizam o Python e delegam para `python -m crivonansky`.
+- Diagnóstico: `python -m crivonansky doctor [--json]` (python, state dir, config, packs, runtime e deps base).
 - Dependencies: `pip install -e ".[dev]"` (dev/testes; Python 3.10+). Cada pack declara as próprias deps no respectivo `packs/<nome>/pyproject.toml`; o núcleo instala só as base (textual, rich, fastapi...).
 
 ## Architecture
@@ -20,6 +23,9 @@
 - **`src/crivonansky/paths.py`** — `state_dir()` (`CRIVONANSKY_HOME` ou platformdirs), `config_file()`, `example_file()`, `pack_state_dir()`, `packs_store_dir()`, `runtime_dir()`. O pacote instalado é read-only; escrita sempre no state dir.
 - **`src/crivonansky/api/`** — superfície pública para packs (`PackManifest`, `SubCommand`, `Option`, `Action`, `Args`, `paths`, `redact_*`, `result_block`, `proc`), estável dentro de `API_VERSION` (`src/crivonansky/version.py`).
 - **`src/crivonansky/migrate.py`** — migração única (`python -m crivonansky migrate`): config inicial, merge de overlay/config antigos e workspaces legados.
+- **`src/crivonansky/bootstrap/`** — runtime da primeira execução: `deps.py` (deps base + checagem) e `runtime.py` (venv, lock, marker, install atômico e re-exec).
+- **`src/crivonansky/doctor.py`** — diagnóstico do núcleo (`python -m crivonansky doctor`).
+- **`src/crivonansky/_launcher.py`** — entry point do stub PyInstaller (`Crivonansky.exe`).
 
 ## Commands
 
@@ -347,7 +353,7 @@ def rebuild():
 
 - Run the automated tests with `.venv\Scripts\python.exe -m pytest tests -q` (instale com `pip install -e ".[dev]"`).
 - Packs have dedicated coverage: `tests/test_packs_dispatch.py`, `tests/test_packs_config.py`, `tests/test_packs_commands.py`, `tests/test_packs_docker_db.py`, `tests/test_packs_desktop.py` and `tests/test_packs_rag.py`.
-- Distribuição/plugins: `tests/test_packaging.py`, `tests/test_paths.py`, `tests/test_api_surface.py`, `tests/test_no_legacy_imports.py`, `tests/test_migrate.py`, `tests/test_plugins_schema.py`, `tests/test_plugins_discovery.py` e `tests/test_pack_command.py`.
+- Distribuição/plugins: `tests/test_packaging.py`, `tests/test_paths.py`, `tests/test_api_surface.py`, `tests/test_no_legacy_imports.py`, `tests/test_migrate.py`, `tests/test_runtime_bootstrap.py`, `tests/test_doctor.py`, `tests/test_plugins_schema.py`, `tests/test_plugins_discovery.py` e `tests/test_pack_command.py`.
 - TUI tests (`tests/test_tui.py`) run headless via `App.run_test` inside `asyncio.run` (no `pytest-asyncio` dependency) and cover wrapping, reflow, search, history and status.
 - Validation is manual: `python -m crivonansky` (ou `.\run.ps1`) e digite os comandos.
 - Empacotamento: `python -m build` gera sdist + wheel em `dist/`; `tests/test_packaging.py` valida o `pyproject` contra o repo.

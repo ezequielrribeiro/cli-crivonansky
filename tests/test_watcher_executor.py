@@ -12,7 +12,7 @@ from crivonansky_pack_watcher.core import config
 from crivonansky_pack_watcher.core import executor as executor_module
 from crivonansky_pack_watcher.core.executor import Executor
 from crivonansky_pack_mapper.core.sinks import emit as mapper_emit
-from crivonansky.bootstrap import build_executor
+from crivonansky.factory import build_executor
 from crivonansky.result_block import copy_to_clipboard
 
 

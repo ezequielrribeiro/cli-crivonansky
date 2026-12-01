@@ -200,7 +200,7 @@ def test_scaffold_can_be_installed_and_executed(home, tmp_path):
 
 
 def test_executor_exposes_pack_command():
-    from crivonansky.bootstrap import build_executor
+    from crivonansky.factory import build_executor
 
     executor = build_executor()
 

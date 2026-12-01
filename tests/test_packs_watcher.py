@@ -6,7 +6,7 @@ import json
 
 from crivonansky_pack_watcher.core import process
 from crivonansky_pack_watcher.core.sources import Event
-from crivonansky.bootstrap import build_executor
+from crivonansky.factory import build_executor
 
 
 class FakeSource:

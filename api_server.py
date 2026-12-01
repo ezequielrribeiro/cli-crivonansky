@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from crivonansky.bootstrap import build_executor
+from crivonansky.factory import build_executor
 from crivonansky.output import strip_markup
 
 app = FastAPI(

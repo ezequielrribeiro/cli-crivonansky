@@ -202,7 +202,7 @@ def _known_subcommands(manifest) -> list[str]:
 def _loose_commands() -> list[tuple[str, object]]:
     """Plugins soltos (``commands/*.py``) fora dos packs."""
     try:
-        from crivonansky.bootstrap import build_executor
+        from crivonansky.factory import build_executor
 
         executor = build_executor()
     except Exception as exc:  # noqa: BLE001 - catálogo é best-effort

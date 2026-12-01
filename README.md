@@ -55,6 +55,11 @@ python -m crivonansky
 Na primeira execução, `crivonansky migrate` copia o `crivonansky.example.json` para o
 state dir (`%LOCALAPPDATA%\crivonansky` no Windows) e mescla o overlay local.
 
+Atalhos: `crivonansky.cmd` / `crivonansky.ps1` (checkout) e `Crivonansky.exe`
+(`scripts/build_exe.ps1`). Se as dependências base não estiverem no interpretador, o
+bootstrap cria `state/runtime/venv`, instala e re-executa sozinho
+(`--no-bootstrap` desliga). Diagnóstico: `python -m crivonansky doctor`.
+
 ### Atalhos da TUI
 
 | Atalho | Ação |

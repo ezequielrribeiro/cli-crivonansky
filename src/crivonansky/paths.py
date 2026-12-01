@@ -3,10 +3,25 @@
 from __future__ import annotations
 
 import os
+import sys
 import warnings
 from pathlib import Path
 
-from platformdirs import user_data_dir
+try:
+    from platformdirs import user_data_dir
+except ImportError:  # bootstrap antes das dependências base
+    def user_data_dir(appname, appauthor=None):  # type: ignore[misc]
+        if os.name == "nt":
+            base = os.environ.get("LOCALAPPDATA") or str(
+                Path.home() / "AppData" / "Local"
+            )
+        elif sys.platform == "darwin":
+            base = str(Path.home() / "Library" / "Application Support")
+        else:
+            base = os.environ.get("XDG_DATA_HOME") or str(
+                Path.home() / ".local" / "share"
+            )
+        return os.path.join(base, appname)
 
 APP_NAME = "crivonansky"
 CONFIG_NAME = "crivonansky.json"

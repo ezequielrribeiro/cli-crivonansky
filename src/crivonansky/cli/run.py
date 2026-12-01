@@ -1,7 +1,5 @@
+import os
 import sys
-
-from crivonansky.bootstrap import build_executor
-from crivonansky.output import strip_markup
 
 
 def _ensure_utf8() -> None:
@@ -18,8 +16,8 @@ def _run_non_interactive(argv: list[str]) -> int:
     Aceita o comando com ou sem o prefixo "/". O texto de saída é impresso
     sem marcação Rich (REQ-N06) e o exit code reflete o resultado do comando.
     """
-    if not argv:
-        return 1
+    from crivonansky.factory import build_executor
+    from crivonansky.output import strip_markup
 
     executor = build_executor()
     output = executor.execute_args(argv)
@@ -35,15 +33,40 @@ def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     _ensure_utf8()
 
+    if "--no-bootstrap" in argv:
+        argv = [item for item in argv if item != "--no-bootstrap"]
+        os.environ["CRIVONANSKY_NO_BOOTSTRAP"] = "1"
+
+    from crivonansky.bootstrap import BootstrapError, ensure_runtime
+
+    try:
+        ensure_runtime(argv)
+    except BootstrapError as exc:
+        print(f"[crivo] {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
+
+    from crivonansky import paths
+
+    if not paths.config_file().is_file():
+        from crivonansky import migrate
+
+        migrate.run(["--quiet"])
+
     if argv[:1] == ["migrate"]:
         from crivonansky import migrate
 
         raise SystemExit(migrate.run(argv[1:]))
 
+    if argv[:1] == ["doctor"]:
+        from crivonansky import doctor
+
+        raise SystemExit(doctor.run(argv[1:]))
+
     if argv:
         raise SystemExit(_run_non_interactive(argv))
 
     from crivonansky.cli.app import MyCLIApp
+    from crivonansky.factory import build_executor
 
     app = MyCLIApp(build_executor())
     app.run()
