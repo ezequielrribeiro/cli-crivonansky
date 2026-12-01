@@ -10,11 +10,41 @@
 O núcleo instala as dependências base sozinho na primeira execução. Packs declaram
 as próprias dependências.
 
+## Baixar a release
+
+**https://github.com/ezequielrribeiro/cli-crivonansky/releases/latest**
+
+A release atual é a **v0.1.0**. Cada release publica 23 arquivos: o núcleo (wheel +
+sdist), o pacote portátil, o `Crivonansky.exe`, um wheel e um `.crivopack` por pack,
+e o `SHA256SUMS`.
+
+Pelo navegador, baixe o arquivo desejado. Pelo terminal (GitHub CLI), baixe tudo:
+
+```powershell
+gh release download v0.1.0 -R ezequielrribeiro/cli-crivonansky -D .\crivo-release
+```
+
+Confira a integridade antes de usar:
+
+```powershell
+cd .\crivo-release
+$line = Select-String SHA256SUMS -Pattern "crivonansky-0.1.0-portable.zip"
+(Get-FileHash .\crivonansky-0.1.0-portable.zip -Algorithm SHA256).Hash.ToLower() -eq `
+  $line.Line.Split(' ')[0]
+```
+
 ## Canais
 
 ### 1. Pacote portátil (Windows)
 
-Baixe `crivonansky-<versão>-portable.zip` e extraia. Ele contém:
+Baixe `crivonansky-0.1.0-portable.zip` e extraia:
+
+```powershell
+Expand-Archive .\crivonansky-0.1.0-portable.zip -DestinationPath .\Crivonansky
+.\Crivonansky\Crivonansky.exe
+```
+
+O zip contém:
 
 ```
 Crivonansky.exe        # launcher (duplo clique)
@@ -23,12 +53,28 @@ src/crivonansky/       # SDK
 packs/                 # fontes dos packs (descobertos por CRIVONANSKY_PACKS)
 ```
 
+> O `.exe` é um **launcher**: exige **Python 3.10+** no PATH (`python`/`py`). O
+> zip já traz `src/` e `packs/`, então não é preciso instalar mais nada.
+
 Na primeira execução o Crivonansky:
 
 1. cria `%LOCALAPPDATA%\crivonansky` (config, runtime, packs e dados);
 2. copia o `crivonansky.example.json` para lá;
 3. cria `runtime\venv` e instala as dependências base;
 4. reabre a TUI já com tudo pronto.
+
+As execuções seguintes abrem direto (~1 s). Sem abrir a TUI:
+
+```powershell
+.\Crivonansky\Crivonansky.exe --version
+.\Crivonansky\Crivonansky.exe doctor
+```
+
+Instalar um pack offline a partir dos `.crivopack` da release:
+
+```powershell
+.\Crivonansky\Crivonansky.exe /pack install --ref .\crivo-release\docker-0.1.0.crivopack
+```
 
 Offline: defina `CRIVONANSKY_WHEELHOUSE` com uma pasta de wheels e o bootstrap
 instala com `--no-index`. Para pular o bootstrap: `--no-bootstrap` ou
@@ -37,18 +83,54 @@ instala com `--no-index`. Para pular o bootstrap: `--no-bootstrap` ou
 ### 2. Wheel (pip/pipx)
 
 ```powershell
-pip install crivonansky-<versão>-py3-none-any.whl
+python -m venv .crivo
+.\.crivo\Scripts\Activate.ps1
+pip install .\crivo-release\crivonansky-0.1.0-py3-none-any.whl
 crivo /help
 ```
 
-Packs entram por `pip install crivonansky_pack_<nome>-<versão>-py3-none-any.whl` ou
-por `/pack install` (formato `.crivopack`, sem pip).
+Packs entram por pip ou pelo `.crivopack` (sem pip):
+
+```powershell
+crivo /pack install --ref .\crivo-release\docker-0.1.0.crivopack
+crivo /pack list
+crivo /pack doctor
+```
+
+Também é possível instalar só os wheels dos packs:
+
+```powershell
+pip install .\crivo-release\crivonansky_pack_docker-0.1.0-py3-none-any.whl
+```
 
 ### 3. Checkout (desenvolvimento)
 
 ```powershell
 pip install -e ".[dev]"
 .\crivonansky.cmd
+```
+
+## Primeiros passos
+
+Com a TUI aberta:
+
+```text
+/help                 # comandos disponíveis + versão
+/pack list            # packs descobertos e a origem de cada um
+/pack doctor          # valida API, plataforma, config e duplicidade
+/docker env list      # depende de docker.environments na config
+/mapper install       # cria o venv do mapper e grava a seção de config
+/clear                # limpa o log
+/quit                 # sai
+```
+
+Sem TUI (útil para scripts e CI):
+
+```powershell
+crivonansky --version
+crivonansky doctor
+crivonansky /pack list
+crivonansky docker env list      # o "/" inicial é opcional
 ```
 
 ## Packs
