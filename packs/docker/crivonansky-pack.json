@@ -3,7 +3,7 @@
   "package": "crivonansky_pack_docker",
   "entry": "crivonansky_pack_docker.pack:PACK",
   "api": ">=2,<3",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ambientes e contêineres Docker",
   "platform": "",
   "config_section": "docker",

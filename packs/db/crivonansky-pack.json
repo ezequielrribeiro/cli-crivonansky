@@ -3,7 +3,7 @@
   "package": "crivonansky_pack_db",
   "entry": "crivonansky_pack_db.pack:PACK",
   "api": ">=2,<3",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Dumps MySQL: otimização e instalação",
   "platform": "",
   "config_section": "",

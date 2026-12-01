@@ -98,7 +98,10 @@ def test_dev_pack_builds_archive_for_a_repo_pack(tmp_path, monkeypatch):
     assert ok is True, data
     assert out.is_file()
     assert data["command"] == "llm"
-    assert data["version"] == "0.1.0"
+    manifest = json.loads(
+        (ROOT / "packs" / "llm" / "crivonansky-pack.json").read_text(encoding="utf-8")
+    )
+    assert data["version"] == manifest["version"]
 
 
 def test_dev_pack_rejects_missing_pack(tmp_path, monkeypatch):

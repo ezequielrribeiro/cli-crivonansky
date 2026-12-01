@@ -14,22 +14,22 @@ as próprias dependências.
 
 **https://github.com/ezequielrribeiro/cli-crivonansky/releases/latest**
 
-A release atual é a **v0.1.0**. Cada release publica 14 arquivos: o núcleo (wheel +
+A release atual é a **v0.1.1**. Cada release publica 14 arquivos: o núcleo (wheel +
 sdist), o pacote portátil, o `Crivonansky.exe`, os 9 `.crivopack` (um por pack) e o
 `SHA256SUMS`.
 
 Pelo navegador, baixe o arquivo desejado. Pelo terminal (GitHub CLI), baixe tudo:
 
 ```powershell
-gh release download v0.1.0 -R ezequielrribeiro/cli-crivonansky -D .\crivo-release
+gh release download v0.1.1 -R ezequielrribeiro/cli-crivonansky -D .\crivo-release
 ```
 
 Confira a integridade antes de usar:
 
 ```powershell
 cd .\crivo-release
-$line = Select-String SHA256SUMS -Pattern "crivonansky-0.1.0-portable.zip"
-(Get-FileHash .\crivonansky-0.1.0-portable.zip -Algorithm SHA256).Hash.ToLower() -eq `
+$line = Select-String SHA256SUMS -Pattern "crivonansky-0.1.1-portable.zip"
+(Get-FileHash .\crivonansky-0.1.1-portable.zip -Algorithm SHA256).Hash.ToLower() -eq `
   $line.Line.Split(' ')[0]
 ```
 
@@ -37,10 +37,10 @@ $line = Select-String SHA256SUMS -Pattern "crivonansky-0.1.0-portable.zip"
 
 ### 1. Pacote portátil (Windows)
 
-Baixe `crivonansky-0.1.0-portable.zip` e extraia:
+Baixe `crivonansky-0.1.1-portable.zip` e extraia:
 
 ```powershell
-Expand-Archive .\crivonansky-0.1.0-portable.zip -DestinationPath .\Crivonansky
+Expand-Archive .\crivonansky-0.1.1-portable.zip -DestinationPath .\Crivonansky
 .\Crivonansky\Crivonansky.exe
 ```
 
@@ -73,7 +73,7 @@ As execuções seguintes abrem direto (~1 s). Sem abrir a TUI:
 Instalar um pack offline a partir dos `.crivopack` da release:
 
 ```powershell
-.\Crivonansky\Crivonansky.exe /pack install --ref .\crivo-release\docker-0.1.0.crivopack
+.\Crivonansky\Crivonansky.exe /pack install --ref .\crivo-release\docker-0.1.1.crivopack
 ```
 
 Offline: defina `CRIVONANSKY_WHEELHOUSE` com uma pasta de wheels e o bootstrap
@@ -85,14 +85,14 @@ instala com `--no-index`. Para pular o bootstrap: `--no-bootstrap` ou
 ```powershell
 python -m venv .crivo
 .\.crivo\Scripts\Activate.ps1
-pip install .\crivo-release\crivonansky-0.1.0-py3-none-any.whl
+pip install .\crivo-release\crivonansky-0.1.1-py3-none-any.whl
 crivo /help
 ```
 
 Packs **não** são distribuídos em pip: instale pelo `.crivopack` (sem pip):
 
 ```powershell
-crivo /pack install --ref .\crivo-release\docker-0.1.0.crivopack
+crivo /pack install --ref .\crivo-release\docker-0.1.1.crivopack
 crivo /pack list
 crivo /pack doctor
 ```
@@ -196,9 +196,11 @@ Um pack é um pacote independente com `pyproject.toml` + `crivonansky-pack.json`
 > instale-as no interpretador (ou mantenha um venv próprio, como o `/mapper` faz em
 > `state/packs/mapper/.venv`). Declare-as em `pyproject.toml` para documentação.
 >
-> O `/dev pack` foi adicionado depois do `v0.1.0`; na versão publicada use
-> `python -m crivonansky.crivopack`. No checkout, `pip install -e ".[dev]"` habilita
-> `/dev pack`.
+> A partir do `v0.1.1`, `/dev pack`, `/dev venv` e `runtime: "venv"` estão
+> incluídos na release. No checkout, `pip install -e ".[dev]"` habilita tudo.
+>
+> O `.crivopack` inclui os arquivos de apoio da raiz do pack (`requirements.txt`,
+> `install.ps1`, `README.md`), então o venv é reproduzível na máquina de destino.
 
 ### Pack com venv próprio
 
@@ -241,6 +243,15 @@ um runtime próprio:
   `state/workspace/meu-pack`.
 - Se a criação do venv falhar durante o `/pack install`, a instalação é desfeita para
   não deixar o pack pela metade.
+
+| Situação | Comportamento |
+|---|---|
+| `/pack install` de um pack `runtime=venv` | cria o venv e instala o `requirements.txt`; falha desfaz a instalação |
+| `--no-deps` | instala o pack sem criar o venv (você gerencia) |
+| `--offline` | pip com `--no-index --find-links $CRIVONANSKY_WHEELHOUSE` |
+| `requirements.txt` mudou | `/pack doctor` acusa venv desatualizado; `/dev venv --force` ou `/pack install --force` |
+| `/pack remove` | remove o venv do store (`--purge` remove também `state/workspace/<nome>`) |
+| pack instalado por pip com `runtime=venv` | não suportado de propósito: venv por pack é para `.crivopack` |
 
 > O `/mapper` usa um venv próprio semelhante, mas com instalador específico
 > (`install.ps1`) por causa da fixture e do `tools.python`. Para packs novos, use

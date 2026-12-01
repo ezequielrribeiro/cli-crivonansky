@@ -3,7 +3,7 @@
   "package": "crivonansky_pack_llm",
   "entry": "crivonansky_pack_llm.pack:PACK",
   "api": ">=2,<3",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Envia prompt para o CapoeiraHost",
   "platform": "",
   "config_section": "",

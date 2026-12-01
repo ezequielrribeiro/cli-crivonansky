@@ -3,7 +3,7 @@
   "package": "crivonansky_pack_web",
   "entry": "crivonansky_pack_web.pack:PACK",
   "api": ">=2,<3",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Páginas web em Markdown: convert e capture",
   "platform": "",
   "config_section": "",

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crivonansky-pack-docker"
-version = "0.1.0"
+version = "0.1.1"
 description = "Ambientes e contÃªineres Docker"
 requires-python = ">=3.10"
 dependencies = []

@@ -3,7 +3,7 @@
   "package": "crivonansky_pack_dev",
   "entry": "crivonansky_pack_dev.pack:PACK",
   "api": ">=2,<3",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Tasks do runfile, git e scaffold de packs",
   "platform": "",
   "config_section": "",

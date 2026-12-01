@@ -62,6 +62,19 @@ Para criar um pack próprio: `/dev plugin --name <nome>` gera o pacote e
 `/dev pack --name <nome>` gera o `.crivopack`. Passo a passo em
 [`docs/instalacao.md`](docs/instalacao.md).
 
+## Desenvolvimento
+
+- **Núcleo**: `pip install -e ".[dev]"`, `.\run.ps1` (ou `crivo`) e
+  `python -m pytest tests -q`.
+- **Pack novo**: `/dev plugin --name meu-pack [--venv]`; teste com
+  `/pack install --ref packs/meu-pack` ou pelo `CRIVONANSKY_PACKS`.
+- **Venv próprio**: declare `runtime: "venv"` + `requirements.txt`; `/dev venv
+  --name packs/meu-pack` cria `state/packs/meu-pack/venv`; use
+  `pack_python("meu-pack")` nos handlers.
+- **Artefato**: `/dev pack --name meu-pack` gera
+  `packs/meu-pack/dist/meu-pack-0.1.0.crivopack`.
+- Passo a passo completo em [`docs/instalacao.md`](docs/instalacao.md).
+
 ## Execução
 
 ```bash
