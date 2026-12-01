@@ -10,7 +10,7 @@ import inspect
 import os
 
 from crivonansky.command import Command
-from crivonansky.packs.registry import load_packs
+from crivonansky.plugins import load_packs
 
 
 def _package_path(package: str) -> str:

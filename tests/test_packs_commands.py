@@ -198,21 +198,37 @@ def test_web_capture_help_shows_the_subcommands(executor):
     assert "/web capture stop" in output
 
 
-def test_dev_plugin_generates_a_pack_scaffold(executor, tmp_path, monkeypatch):
+def test_dev_plugin_generates_an_installable_package(executor, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     ok, data, _ = _run(executor, "/dev plugin --name demo-pack")
 
-    base = tmp_path / "commands" / "packs" / "demo_pack"
+    base = tmp_path / "packs" / "demo-pack"
+    package = base / "src" / "crivonansky_pack_demo_pack"
     assert ok is True
-    assert data["kind"] == "pack"
-    assert (base / "pack.py").is_file()
-    assert (base / "handlers" / "main.py").is_file()
-    pack_source = (base / "pack.py").read_text(encoding="utf-8")
+    assert data["kind"] == "package"
+    assert data["package"] == "crivonansky_pack_demo_pack"
+
+    assert (base / "pyproject.toml").is_file()
+    assert (base / "crivonansky-pack.json").is_file()
+    assert (package / "pack.py").is_file()
+    assert (package / "handlers" / "main.py").is_file()
+
+    pyproject = (base / "pyproject.toml").read_text(encoding="utf-8")
+    assert '[project.entry-points."crivonansky.packs"]' in pyproject
+    assert "crivonansky_pack_demo_pack.pack:PACK" in pyproject
+    assert "[tool.crivonansky]" in pyproject
+
+    meta = (base / "crivonansky-pack.json").read_text(encoding="utf-8")
+    assert '"command": "demo-pack"' in meta
+    assert '"source_root": "src"' in meta
+
+    pack_source = (package / "pack.py").read_text(encoding="utf-8")
     assert 'COMMAND="demo-pack"' in pack_source
-    assert "commands.packs.demo_pack.handlers.main:run" in pack_source
+    assert "crivonansky_pack_demo_pack.handlers.main:run" in pack_source
     assert 'Option("exemplo"' in pack_source
-    handler_source = (base / "handlers" / "main.py").read_text(encoding="utf-8")
+
+    handler_source = (package / "handlers" / "main.py").read_text(encoding="utf-8")
     assert "def run(pack, parsed):" in handler_source
     assert "parse_args" not in handler_source
 

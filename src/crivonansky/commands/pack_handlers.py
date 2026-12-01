@@ -1,0 +1,399 @@
+"""Handlers de ``/pack``: listar, instalar, remover, atualizar e diagnosticar."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+from crivonansky import paths
+from crivonansky.plugins import (
+    PackEntry,
+    PackLoadError,
+    PackMeta,
+    PackMetaError,
+    check_duplicates,
+    discover_packs,
+    satisfies,
+)
+from crivonansky.version import API_VERSION
+
+INDEX_FILE = "index.json"
+_STORE = "store"
+_ENTRYPOINT = "entrypoint"
+
+
+# --------------------------------------------------------------------------- #
+# índice (proveniência para update/remove; a verdade é sempre a descoberta)
+# --------------------------------------------------------------------------- #
+def _index_file() -> Path:
+    return paths.packs_store_dir() / INDEX_FILE
+
+
+def _read_index() -> dict:
+    try:
+        data = json.loads(_index_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_index(data: dict) -> None:
+    paths.ensure_state_dir()
+    target = _index_file()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
+def _record(entry: PackEntry, install_ref: str) -> None:
+    data = _read_index()
+    data[entry.command] = {
+        "origin": entry.origin,
+        "source": entry.source,
+        "version": entry.version,
+        "install_ref": install_ref,
+    }
+    _write_index(data)
+
+
+def _forget(command: str) -> None:
+    data = _read_index()
+    if data.pop(command, None) is not None:
+        _write_index(data)
+
+
+# --------------------------------------------------------------------------- #
+# utilitários
+# --------------------------------------------------------------------------- #
+def _purge_modules(package: str) -> None:
+    if not package:
+        return
+    for name in list(sys.modules):
+        if name == package or name.startswith(f"{package}."):
+            del sys.modules[name]
+    import importlib
+
+    importlib.invalidate_caches()
+
+
+def _replace_dir(dest: Path, *, force: bool, writer) -> None:
+    if dest.exists():
+        if not force:
+            raise PackMetaError(f"/{dest.name} já instalado; use --force")
+        shutil.rmtree(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f"{dest.name}.tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    try:
+        writer(tmp)
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    tmp.replace(dest)
+
+
+def _confirm(command: str) -> PackEntry:
+    for entry in discover_packs():
+        if entry.command == command:
+            return entry
+    raise PackMetaError(f"/{command} não apareceu na descoberta após instalar")
+
+
+def _find(command: str) -> list[PackEntry]:
+    return [entry for entry in discover_packs() if entry.command == command]
+
+
+def _install_archive(path: Path, *, force: bool) -> PackEntry:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            if "pack.json" not in archive.namelist():
+                raise PackMetaError(f"{path.name} não tem pack.json na raiz")
+            meta = PackMeta.from_mapping(json.loads(archive.read("pack.json")))
+            dest = paths.packs_store_dir() / meta.command
+            _replace_dir(
+                dest, force=force, writer=lambda tmp: archive.extractall(tmp)
+            )
+    except zipfile.BadZipFile as exc:
+        raise PackMetaError(f"{path.name} não é um zip válido") from exc
+
+    _purge_modules(meta.package)
+    return _confirm(meta.command)
+
+
+def _install_source(src: Path, *, force: bool) -> PackEntry:
+    meta = PackMeta.from_file(src / "crivonansky-pack.json")
+    root = (src / meta.source_root).resolve() if meta.source_root else src.resolve()
+    if not root.is_dir():
+        raise PackMetaError(f"source_root não existe: {root}")
+
+    def write(tmp: Path) -> None:
+        shutil.copytree(root, tmp, dirs_exist_ok=True)
+        (tmp / "pack.json").write_text(
+            json.dumps(meta.to_dict(), indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+    _replace_dir(paths.packs_store_dir() / meta.command, force=force, writer=write)
+    _purge_modules(meta.package)
+    return _confirm(meta.command)
+
+
+def _pip_install(ref: str, *, no_deps: bool, offline: bool) -> PackEntry:
+    before = {entry.command for entry in discover_packs()}
+    command = [sys.executable, "-m", "pip", "install", "--upgrade"]
+    if no_deps:
+        command.append("--no-deps")
+    if offline:
+        command.append("--no-index")
+    command.append(ref)
+
+    process = subprocess.run(
+        command, capture_output=True, text=True, encoding="utf-8", errors="replace"
+    )
+    if process.returncode != 0:
+        detail = (process.stderr or process.stdout or "pip falhou").strip()
+        raise PackMetaError(detail[-800:])
+
+    importlib_invalidate()
+    new = [entry for entry in discover_packs() if entry.command not in before]
+    if not new:
+        raise PackMetaError("pip instalou, mas nenhum pack novo foi descoberto")
+    return new[0]
+
+
+def importlib_invalidate() -> None:
+    import importlib
+
+    importlib.invalidate_caches()
+
+
+def _install_ref(
+    ref: str, *, force: bool = False, no_deps: bool = False, offline: bool = False
+) -> PackEntry:
+    path = Path(ref).expanduser()
+    if path.is_file() and path.suffix == ".crivopack":
+        return _install_archive(path, force=force)
+    if path.is_dir() and (path / "crivonansky-pack.json").is_file():
+        return _install_source(path, force=force)
+    if path.is_file() and path.suffix in (".whl", ".tar.gz"):
+        return _pip_install(str(path), no_deps=no_deps, offline=offline)
+    if ref.startswith(("git+", "http://", "https://")):
+        return _pip_install(ref, no_deps=no_deps, offline=offline)
+    raise PackMetaError(f"referência não reconhecida: {ref}")
+
+
+# --------------------------------------------------------------------------- #
+# handlers
+# --------------------------------------------------------------------------- #
+def list_(pack, parsed):
+    try:
+        entries = discover_packs()
+        check_duplicates(entries)
+    except (PackLoadError, ValueError) as exc:
+        print(f"[red]{exc}[/red]")
+        return False, {"error": str(exc)}
+
+    ordered = sorted(entries, key=lambda item: item.command)
+    if parsed.get("json"):
+        payload = [
+            {
+                "command": entry.command,
+                "version": entry.version,
+                "origin": entry.origin,
+                "source": entry.source,
+                "api": entry.meta.api if entry.meta else "",
+            }
+            for entry in ordered
+        ]
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return True, {"count": len(payload), "packs": payload}
+
+    print(f"Packs descobertos ({len(ordered)}):")
+    for entry in ordered:
+        version = entry.version or "-"
+        print(f"  /{entry.command:<14} {version:<10} {entry.origin:<10} {entry.source or '-'}")
+    return True, {"count": len(ordered), "packs": [e.command for e in ordered]}
+
+
+def install(pack, parsed):
+    ref = str(parsed["ref"])
+    try:
+        entry = _install_ref(
+            ref,
+            force=bool(parsed.get("force")),
+            no_deps=bool(parsed.get("no_deps")),
+            offline=bool(parsed.get("offline")),
+        )
+    except (PackMetaError, PackLoadError, OSError) as exc:
+        print(f"[red]falha ao instalar: {exc}[/red]")
+        return False, {"error": str(exc), "ref": ref}
+
+    _record(entry, ref)
+    print(f"✅ /{entry.command} instalado ({entry.origin}: {entry.source})")
+    return True, {
+        "command": entry.command,
+        "origin": entry.origin,
+        "source": entry.source,
+        "version": entry.version,
+    }
+
+
+def remove(pack, parsed):
+    name = str(parsed["name"]).strip().lstrip("/")
+    entries = _find(name)
+    if not entries:
+        message = f"pack não encontrado: /{name}"
+        print(f"[red]{message}[/red]")
+        return False, {"error": message, "command": name}
+
+    entry = entries[0]
+    try:
+        if entry.origin == _STORE:
+            shutil.rmtree(Path(entry.source))
+        elif entry.origin == _ENTRYPOINT:
+            dist = (entry.source or "").split("==")[0]
+            if not dist:
+                raise PackMetaError(f"não sei qual dist desinstalar para /{name}")
+            process = subprocess.run(
+                [sys.executable, "-m", "pip", "uninstall", "-y", dist],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            if process.returncode != 0:
+                raise PackMetaError(
+                    (process.stderr or process.stdout or "pip falhou").strip()[-800:]
+                )
+        else:
+            raise PackMetaError(
+                f"/{name} é {entry.origin} e não pode ser removido por /pack"
+            )
+    except (PackMetaError, OSError) as exc:
+        print(f"[red]falha ao remover: {exc}[/red]")
+        return False, {"error": str(exc), "command": name}
+
+    if entry.meta:
+        _purge_modules(entry.meta.package)
+    _forget(name)
+    if parsed.get("purge"):
+        shutil.rmtree(paths.pack_state_dir(name), ignore_errors=True)
+
+    print(f"🗑️  /{name} removido")
+    return True, {"command": name, "origin": entry.origin}
+
+
+def update(pack, parsed):
+    index = _read_index()
+    if parsed.get("all"):
+        targets = [
+            entry
+            for entry in discover_packs()
+            if entry.command in index and entry.origin in (_STORE, _ENTRYPOINT)
+        ]
+    else:
+        name = str(parsed.get("name") or "").strip().lstrip("/")
+        if not name:
+            print("[red]informe --name ou --all[/red]")
+            return False, {"error": "informe --name ou --all"}
+        targets = [
+            entry for entry in _find(name) if entry.origin in (_STORE, _ENTRYPOINT)
+        ]
+
+    if not targets:
+        print("[red]nenhum pack instalável para atualizar[/red]")
+        return False, {"error": "nenhum pack instalável para atualizar"}
+
+    updated: list[str] = []
+    failures: list[dict] = []
+    for entry in targets:
+        ref = (index.get(entry.command) or {}).get("install_ref") or entry.source
+        try:
+            refreshed = _install_ref(ref, force=True)
+        except (PackMetaError, PackLoadError, OSError) as exc:
+            failures.append({"command": entry.command, "error": str(exc)})
+            print(f"[red]/{entry.command}: {exc}[/red]")
+            continue
+        _record(refreshed, ref)
+        updated.append(refreshed.command)
+        print(f"🔄 /{refreshed.command} atualizado")
+
+    return (not failures), {"updated": updated, "failures": failures}
+
+
+def doctor(pack, parsed):
+    problems: list[str] = []
+    try:
+        entries = discover_packs()
+        check_duplicates(entries)
+    except (PackLoadError, ValueError) as exc:
+        print(f"[red]{exc}[/red]")
+        return False, {"error": str(exc)}
+
+    for entry in entries:
+        meta = entry.meta
+        if meta is None:
+            continue
+        try:
+            if not satisfies(API_VERSION, meta.api):
+                problems.append(
+                    f"/{entry.command}: api {meta.api!r} incompatível com {API_VERSION}"
+                )
+        except PackMetaError as exc:
+            problems.append(f"/{entry.command}: {exc}")
+        if meta.platform and meta.platform != sys.platform:
+            problems.append(
+                f"/{entry.command}: exige {meta.platform} (atual {sys.platform})"
+            )
+
+    try:
+        from crivonansky.packs.config import load_config
+
+        config = load_config()
+    except Exception:  # noqa: BLE001 - config é opcional
+        config = {}
+
+    known = {
+        entry.meta.config_section
+        for entry in entries
+        if entry.meta and entry.meta.config_section
+    }
+    for section in ("docker", "desktop", "mapper", "rag", "watcher"):
+        if section in config and section not in known:
+            problems.append(
+                f"seção '{section}' no config sem pack instalado (órfã)"
+            )
+
+    if parsed.get("rebuild"):
+        _rebuild_index(entries)
+        print("índice reconstruído")
+
+    print(f"Packs: {len(entries)}; problemas: {len(problems)}")
+    for problem in problems:
+        print(f"  - {problem}")
+    return not problems, {
+        "count": len(entries),
+        "problems": problems,
+        "commands": [entry.command for entry in entries],
+    }
+
+
+def _rebuild_index(entries: list[PackEntry]) -> None:
+    previous = _read_index()
+    data = {
+        entry.command: {
+            "origin": entry.origin,
+            "source": entry.source,
+            "version": entry.version,
+            "install_ref": (previous.get(entry.command) or {}).get("install_ref", ""),
+        }
+        for entry in entries
+        if entry.origin in (_STORE, _ENTRYPOINT)
+    }
+    _write_index(data)

@@ -9,16 +9,16 @@ from __future__ import annotations
 
 from crivonansky.packs.args import usage_lines
 from crivonansky.packs.manifest import PackManifest
-from crivonansky.packs.registry import check_duplicates, discover
+from crivonansky.plugins import check_duplicates, discover_packs
 
 from .policy import classify, describe
 
 
 def manifests(package: str = "commands.packs") -> list[tuple[str, PackManifest]]:
-    """``(pasta, manifesto)`` de todos os packs registrados."""
-    found = discover(package)
-    check_duplicates(found)
-    return found
+    """``(id, manifesto)`` de todos os packs descobertos (todas as origens)."""
+    entries = discover_packs(package)
+    check_duplicates(entries)
+    return [(entry.id, entry.manifest) for entry in entries]
 
 
 def _options(options) -> list[dict]:

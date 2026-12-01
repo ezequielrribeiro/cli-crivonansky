@@ -59,6 +59,11 @@ _READ_RUNS = (
 # ``mcp.commands``, nunca aqui.
 BUILTIN = {
     "/help": {"default": "read"},
+    "/pack": {
+        "default": "write",
+        "read_when": ["list", "doctor"],
+        "destructive_when": ["remove"],
+    },
     "/docker": {
         "default": "write",
         "read_when": ["env list", "logs"],

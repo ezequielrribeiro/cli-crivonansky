@@ -18,12 +18,12 @@ def manifests() -> dict[str, MapperPackManifest]:
     """Manifestos do mapper por id de pack (``mapper``)."""
     global _CACHE
     if _CACHE is None:
-        from crivonansky.packs.registry import discover
+        from crivonansky.plugins import discover_packs
 
         _CACHE = {
-            folder: manifest
-            for folder, manifest in discover()
-            if isinstance(manifest, MapperPackManifest)
+            entry.id: entry.manifest
+            for entry in discover_packs()
+            if isinstance(entry.manifest, MapperPackManifest)
         }
     return dict(_CACHE)
 

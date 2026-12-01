@@ -37,8 +37,11 @@ PACK = PackManifest(
         "plugin": SubCommand(
             "",
             "commands.packs.dev.handlers.plugin:run",
-            "Gera o scaffold de um pack",
-            options=(Option("name", required=True, metavar="nome"),),
+            "Gera um pacote de plugin instalável (pyproject + entry point)",
+            options=(
+                Option("name", required=True, metavar="nome"),
+                Option("root", default="packs", metavar="dir", help="diretório destino"),
+            ),
         ),
     },
 )

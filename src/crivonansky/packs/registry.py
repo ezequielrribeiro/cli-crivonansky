@@ -1,13 +1,17 @@
-"""Descoberta dos packs em ``commands/packs/<nome>/pack.py``."""
+"""Compatibilidade: a descoberta de packs vive em :mod:`crivonansky.plugins`.
+
+Este módulo mantém a assinatura antiga ``(pasta, manifesto)`` usada por scripts
+e testes; o loader e o catálogo do MCP usam :func:`crivonansky.plugins.load_packs`.
+"""
 
 from __future__ import annotations
 
-import importlib
 import importlib.util
 import os
 
 from crivonansky.packs.dispatch import PackCommand
 from crivonansky.packs.manifest import PackManifest
+from crivonansky.plugins import discover_packs
 
 
 def package_root(package: str = "commands.packs") -> str | None:
@@ -22,24 +26,14 @@ def package_root(package: str = "commands.packs") -> str | None:
 
 
 def discover(package: str = "commands.packs") -> list[tuple[str, PackManifest]]:
-    """Lista ``(pasta, manifesto)`` dos packs encontrados, em ordem estável."""
-    root = package_root(package)
-    if root is None:
-        return []
-
-    found: list[tuple[str, PackManifest]] = []
-    for folder in sorted(os.listdir(root)):
-        pack_file = os.path.join(root, folder, "pack.py")
-        if not os.path.isfile(pack_file):
-            continue
-        module = importlib.import_module(f"{package}.{folder}.pack")
-        manifest = getattr(module, "PACK", None)
-        if not isinstance(manifest, PackManifest):
-            raise ValueError(
-                f"{package}.{folder}.pack deve expor um PackManifest em PACK"
-            )
-        found.append((folder, manifest))
-    return found
+    """Lista ``(pasta, manifesto)`` do layout legado, em ordem estável."""
+    entries = discover_packs(
+        package,
+        include_builtins=False,
+        include_entrypoints=False,
+        include_store=False,
+    )
+    return [(entry.id, entry.manifest) for entry in entries]
 
 
 def check_duplicates(found: list[tuple[str, PackManifest]]) -> None:
@@ -55,7 +49,7 @@ def check_duplicates(found: list[tuple[str, PackManifest]]) -> None:
 
 
 def load_packs(registry, context=None, package: str = "commands.packs") -> list[str]:
-    """Registra um ``Command`` por pack. Devolve os nomes registrados."""
+    """Registra um ``Command`` por pack do layout legado."""
     found = discover(package)
     check_duplicates(found)
 
@@ -66,3 +60,6 @@ def load_packs(registry, context=None, package: str = "commands.packs") -> list[
         registry.register(f"/{manifest.COMMAND}", command)
         registered.append(manifest.COMMAND)
     return registered
+
+
+__all__ = ["check_duplicates", "discover", "load_packs", "package_root"]
