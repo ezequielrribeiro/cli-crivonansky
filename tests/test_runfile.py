@@ -20,7 +20,7 @@ def test_runfile_has_no_machine_specific_paths():
 def test_runfile_local_is_loaded_and_can_override_default(tmp_path, monkeypatch):
     shutil.copy(ROOT / "runfile.py", tmp_path / "runfile.py")
     (tmp_path / "runfile.local.py").write_text(
-        "from core.run import task\n"
+        "from crivonansky.run import task\n"
         "\n"
         "@task\n"
         "def local_only():\n"

@@ -89,9 +89,9 @@ def test_example_config_is_json_without_out_of_scope_keys():
 
 
 def test_root_config_has_global_mcp_section():
-    data = json.loads((ROOT / "crivonansky.json").read_text(encoding="utf-8"))
+    example = ROOT / "src" / "crivonansky" / "crivonansky.example.json"
+    data = json.loads(example.read_text(encoding="utf-8"))
 
     assert data["mcp"]["allow_write"] is False
     assert data["mcp"]["allow_destructive"] is False
     assert data["mcp"]["default_intent"] == "write"
-    assert (ROOT / data["docker"]["environments"]["exemplo-locadora"]).is_file()

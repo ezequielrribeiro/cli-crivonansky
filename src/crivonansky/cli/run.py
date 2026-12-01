@@ -35,6 +35,11 @@ def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     _ensure_utf8()
 
+    if argv[:1] == ["migrate"]:
+        from crivonansky import migrate
+
+        raise SystemExit(migrate.run(argv[1:]))
+
     if argv:
         raise SystemExit(_run_non_interactive(argv))
 

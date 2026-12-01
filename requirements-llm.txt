@@ -1,3 +1,0 @@
-# Extra /llm: envio de prompt para o CapoeiraHost.
--r requirements.txt
-requests==2.32.3

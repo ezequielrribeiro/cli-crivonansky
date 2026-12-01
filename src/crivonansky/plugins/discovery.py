@@ -1,16 +1,13 @@
-"""Descoberta de packs: builtins, legado, diretórios, entry points e store.
+"""Descoberta de packs: builtins, diretórios, entry points e store.
 
 Precedência (a primeira origem que registrar o comando vence; duplicidade é
-erro): builtin → legado (``commands.packs``) → ``--pack-dir`` → entry point →
-store (``state/packs``).
+erro): builtin → ``--pack-dir`` → entry point → store (``state/packs``).
 """
 
 from __future__ import annotations
 
 import importlib
 import importlib.metadata
-import importlib.util
-import json
 import os
 import sys
 from dataclasses import dataclass
@@ -89,38 +86,6 @@ def _check_manifest(module_path: str, manifest) -> PackManifest:
             f"{module_path} deve expor um PackManifest (recebido {type(manifest)!r})"
         )
     return manifest
-
-
-def _scan_package(package: str) -> list[PackEntry]:
-    """Layout legado: ``<package>/<pasta>/pack.py``."""
-    try:
-        spec = importlib.util.find_spec(package)
-    except ModuleNotFoundError:
-        return []
-    if spec is None or not spec.submodule_search_locations:
-        return []
-
-    root = list(spec.submodule_search_locations)[0]
-    entries: list[PackEntry] = []
-    for folder in sorted(os.listdir(root)):
-        if not os.path.isfile(os.path.join(root, folder, "pack.py")):
-            continue
-        module_path = f"{package}.{folder}.pack"
-        try:
-            module = importlib.import_module(module_path)
-        except Exception as exc:  # noqa: BLE001 - erro acionável
-            raise PackLoadError(f"{module_path}: {exc}") from exc
-        manifest = _check_manifest(module_path, getattr(module, "PACK", None))
-        entries.append(
-            PackEntry(
-                id=folder,
-                manifest=manifest,
-                origin="legacy",
-                source=package,
-                meta=_meta_from_manifest(manifest),
-            )
-        )
-    return entries
 
 
 def _load_store_meta(folder: Path, origin: str) -> PackEntry | None:
@@ -203,11 +168,9 @@ def _entrypoint_entries() -> list[PackEntry]:
 
 
 def discover_packs(
-    package: str = "commands.packs",
     *,
     extra_dirs: list[str] | tuple[str, ...] = (),
     include_builtins: bool = True,
-    include_legacy: bool = True,
     include_entrypoints: bool = True,
     include_store: bool = True,
 ) -> list[PackEntry]:
@@ -216,8 +179,6 @@ def discover_packs(
 
     if include_builtins:
         entries.extend(_builtin_entries())
-    if include_legacy:
-        entries.extend(_scan_package(package))
 
     dirs = list(extra_dirs)
     env = os.environ.get("CRIVONANSKY_PACKS")
@@ -250,11 +211,10 @@ def check_duplicates(entries: list[PackEntry]) -> None:
 def load_packs(
     registry,
     context=None,
-    package: str = "commands.packs",
     **kwargs,
 ) -> list[str]:
     """Registra um ``Command`` por pack descoberto. Devolve os nomes."""
-    entries = discover_packs(package, **kwargs)
+    entries = discover_packs(**kwargs)
     check_duplicates(entries)
 
     registered: list[str] = []

@@ -100,7 +100,7 @@ def test_dev_run_lists_the_runfile_tasks(executor):
 
 def test_dev_run_executes_a_task(executor, tmp_path, monkeypatch):
     (tmp_path / "runfile.py").write_text(
-        "from core.run import task\n\n\n@task\ndef harmless():\n    return 'ok'\n",
+        "from crivonansky.run import task\n\n\n@task\ndef harmless():\n    return 'ok'\n",
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)
@@ -113,7 +113,7 @@ def test_dev_run_executes_a_task(executor, tmp_path, monkeypatch):
 
 def test_dev_run_watch_flag(executor, tmp_path, monkeypatch):
     (tmp_path / "runfile.py").write_text(
-        "from core.run import task\n\n\n@task\ndef harmless():\n    return 'ok'\n",
+        "from crivonansky.run import task\n\n\n@task\ndef harmless():\n    return 'ok'\n",
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)
@@ -132,7 +132,7 @@ def test_dev_run_rejects_positional_task(executor):
 
 
 def test_dev_run_unknown_task_fails(executor, tmp_path, monkeypatch):
-    (tmp_path / "runfile.py").write_text("from core.run import task\n", encoding="utf-8")
+    (tmp_path / "runfile.py").write_text("from crivonansky.run import task\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
 
     ok, data, _ = _run(executor, "/dev run --task nao-existe")

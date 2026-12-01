@@ -82,7 +82,7 @@ def default():
 
 
 # Tarefas do ambiente local (arquivo nao versionado; veja .gitignore).
-# O arquivo pode importar de core.run e sobrescrever tasks deste runfile.
+# O arquivo pode importar de crivonansky.run e sobrescrever tasks deste runfile.
 _LOCAL_RUNFILE = Path(__file__).with_name("runfile.local.py")
 if _LOCAL_RUNFILE.exists():
     try:

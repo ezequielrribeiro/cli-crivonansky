@@ -80,7 +80,7 @@ def installed_commands():
     return [
         entry.command
         for entry in discover_packs(
-            include_builtins=False, include_legacy=False, include_entrypoints=False
+            include_builtins=False, include_entrypoints=False
         )
     ]
 
@@ -129,7 +129,7 @@ def test_install_runs_the_pack_handlers(home, tmp_path):
     assert handlers.install(None, {"ref": str(archive)})[0] is True
 
     entry = next(
-        entry for entry in discover_packs(include_legacy=False) if entry.command == "demo"
+        entry for entry in discover_packs() if entry.command == "demo"
     )
     ok, data = PackCommand(entry.manifest).execute(["run", "--x", "valor"])
 
@@ -191,7 +191,7 @@ def test_scaffold_can_be_installed_and_executed(home, tmp_path):
     assert ok is True
 
     entry = next(
-        entry for entry in discover_packs(include_legacy=False) if entry.command == "demo"
+        entry for entry in discover_packs() if entry.command == "demo"
     )
     ok, result = PackCommand(entry.manifest).execute(["run", "--exemplo", "x"])
 

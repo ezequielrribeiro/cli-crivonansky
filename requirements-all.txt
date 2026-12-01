@@ -1,6 +1,0 @@
-# Instalação completa (base + todos os extras).
--r requirements-web.txt
--r requirements-llm.txt
--r requirements-mapper.txt
--r requirements-rag.txt
--r requirements-watcher.txt

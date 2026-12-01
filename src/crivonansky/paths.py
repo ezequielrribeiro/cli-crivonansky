@@ -39,6 +39,11 @@ def ensure_state_dir() -> Path:
     return path
 
 
+def example_file() -> Path:
+    """Template versionado que o ``migrate`` copia na primeira execução."""
+    return package_dir() / "crivonansky.example.json"
+
+
 def config_file(explicit: str | os.PathLike | None = None) -> Path:
     """``--config`` → env → ``state_dir`` → (legado) ao lado do pacote."""
     if explicit:

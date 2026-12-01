@@ -14,9 +14,9 @@ from crivonansky.plugins import check_duplicates, discover_packs
 from .policy import classify, describe
 
 
-def manifests(package: str = "commands.packs") -> list[tuple[str, PackManifest]]:
+def manifests() -> list[tuple[str, PackManifest]]:
     """``(id, manifesto)`` de todos os packs descobertos (todas as origens)."""
-    entries = discover_packs(package)
+    entries = discover_packs()
     check_duplicates(entries)
     return [(entry.id, entry.manifest) for entry in entries]
 
@@ -73,10 +73,10 @@ def _subcommand(pack: str, name: str, spec, config: dict | None) -> dict:
     }
 
 
-def commands(config: dict | None = None, package: str = "commands.packs") -> list[dict]:
+def commands(config: dict | None = None) -> list[dict]:
     """Catálogo completo, em ordem estável de descoberta."""
     result: list[dict] = []
-    for folder, manifest in manifests(package):
+    for folder, manifest in manifests():
         label, note = describe(manifest.COMMAND, config)
         result.append(
             {

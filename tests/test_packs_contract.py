@@ -15,10 +15,10 @@ import pytest
 from crivonansky_pack_mapper.core.args import parse_run_args
 from crivonansky_pack_mapper.core.catalog import all_tasks, load_tasks
 from crivonansky.packs.args import usage_line, usage_lines
-from crivonansky.packs.registry import discover
+from crivonansky.plugins import discover_packs
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKS = ROOT / "commands" / "packs"
+PACKS = ROOT / "packs"
 
 
 def _pack_files(pattern: str) -> list[Path]:
@@ -26,7 +26,8 @@ def _pack_files(pattern: str) -> list[Path]:
 
 
 def test_every_option_appears_in_the_generated_usage():
-    for _folder, manifest in discover():
+    for entry in discover_packs():
+        manifest = entry.manifest
         for sub, spec in manifest.SUBS.items():
             lines = usage_lines(manifest.COMMAND, sub, spec)
             for option in spec.options:
@@ -61,14 +62,18 @@ def test_packs_do_not_define_local_parsers():
 
 def test_no_param_alias_in_code_or_docs():
     sources = (
-        [p for p in (ROOT / "core").rglob("*.py")]
-        + [p for p in (ROOT / "commands").rglob("*.py") if "vendor" not in p.parts]
+        [p for p in (ROOT / "src" / "crivonansky").rglob("*.py")]
+        + [
+            p
+            for p in PACKS.rglob("*.py")
+            if "vendor" not in p.parts and ".venv" not in p.parts
+        ]
         + [ROOT / "mcp_server.py", ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "spec.md"]
-        + [p for p in (ROOT / "commands" / "complements").glob("*/README.md")]
+        + [p for p in PACKS.glob("*/README.md")]
     )
     offenders = []
     for path in sources:
-        if path.name == "args.py" and path.parent.name == "mapper_core":
+        if path.name == "args.py" and path.parent.name == "core":
             continue  # mensagem de migração intencional
         text = path.read_text(encoding="utf-8")
         if "--param" in text:

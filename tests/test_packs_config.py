@@ -119,18 +119,16 @@ def test_desktop_without_config_returns_empty(tmp_path):
     assert conf.desktop_apps(path=str(base)) == {}
 
 
-def test_repo_config_is_structure_only():
-    """O `crivonansky.json` versionado não pode ter paths da máquina."""
+def test_example_config_is_structure_only():
+    """O `crivonansky.example.json` do SDK não pode ter paths da máquina."""
     root = Path(__file__).resolve().parents[1]
-    data = json.loads((root / "crivonansky.json").read_text(encoding="utf-8"))
+    example = root / "src" / "crivonansky" / "crivonansky.example.json"
+    data = json.loads(example.read_text(encoding="utf-8"))
 
     assert data["version"] == 1
-    # Ambientes versionados precisam ser relativos ao repositório (sem path de máquina).
-    for value in data["docker"]["environments"].values():
-        assert not Path(value).is_absolute()
-        assert (root / value).is_file(), value
+    assert data["docker"]["environments"] == {}
     assert data["desktop"]["workspaces"] == {}
-    text = (root / "crivonansky.json").read_text(encoding="utf-8")
+    text = example.read_text(encoding="utf-8")
     assert "C:/" not in text and "C:\\\\" not in text
 
 

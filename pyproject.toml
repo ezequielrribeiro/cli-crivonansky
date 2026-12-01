@@ -21,26 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Extras por área: espelham requirements-*.txt até a fase W5 (que os remove).
-llm = ["requests==2.32.3"]
-web = [
-  "requests==2.32.3",
-  "beautifulsoup4==4.13.4",
-  "markdownify==1.2.2",
-  "selenium==4.45.0",
-]
-mapper = ["pyperclip>=1.8", "sqlglot>=30.0"]
-watcher = ["pyperclip>=1.8"]
-# O /rag é só cliente HTTP (stdlib); o backend tem venv próprio.
-rag = []
-all = [
-  "requests==2.32.3",
-  "beautifulsoup4==4.13.4",
-  "markdownify==1.2.2",
-  "selenium==4.45.0",
-  "pyperclip>=1.8",
-  "sqlglot>=30.0",
-]
+# Só o ambiente de desenvolvimento; deps de pack ficam no pyproject de cada pack.
 dev = ["pytest>=8.0", "pyyaml>=6.0", "build>=1.2"]
 
 [project.scripts]
@@ -58,7 +39,7 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 namespaces = false
 where = ["src"]
-include = ["crivonansky*", "commands*"]
+include = ["crivonansky*"]
 # Guarda-corpo: venv do mapper (179 MB) e código vendorizado não podem entrar
 # no wheel. ``namespaces = false`` já os exclui (não têm __init__.py), mas a
 # lista explícita protege contra regressão.
@@ -66,6 +47,9 @@ exclude = ["*vendor*", "*.venv*", "*tests*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "crivonansky.version.__version__" }
+
+[tool.setuptools.package-data]
+crivonansky = ["crivonansky.example.json"]
 
 [tool.pytest.ini_options]
 # Dev/testes: o pacote vive em src/ e não é instalado no venv do projeto.

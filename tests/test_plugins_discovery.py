@@ -82,7 +82,7 @@ def test_store_pack_is_discovered(home):
     write_store_pack(paths.packs_store_dir(), "demo", "demo", "crivo_demo")
 
     entries = discover_packs(
-        include_builtins=False, include_entrypoints=False, include_legacy=False
+        include_builtins=False, include_entrypoints=False
     )
 
     assert [entry.command for entry in entries] == ["demo"]
@@ -97,7 +97,6 @@ def test_extra_dir_uses_the_same_store_layout(home, tmp_path):
 
     entries = discover_packs(
         include_builtins=False,
-        include_legacy=False,
         include_entrypoints=False,
         include_store=False,
         extra_dirs=[str(extra)],
@@ -115,7 +114,6 @@ def test_env_pack_dir_is_honored(home, tmp_path, monkeypatch):
 
     entries = discover_packs(
         include_builtins=False,
-        include_legacy=False,
         include_entrypoints=False,
         include_store=False,
     )
@@ -145,7 +143,7 @@ def test_entry_point_is_discovered(home, monkeypatch):
     )
 
     entries = discover_packs(
-        include_builtins=False, include_legacy=False, include_store=False
+        include_builtins=False, include_store=False
     )
 
     assert [entry.command for entry in entries] == ["demo"]
@@ -168,14 +166,14 @@ def test_entry_point_without_manifest_fails(home, monkeypatch):
     )
 
     with pytest.raises(PackLoadError):
-        discover_packs(include_legacy=False, include_store=False)
+        discover_packs(include_store=False)
 
 
 def test_duplicate_command_cites_both_origins(home):
     write_store_pack(paths.packs_store_dir(), "a", "demo", "crivo_a")
     write_store_pack(paths.packs_store_dir(), "b", "demo", "crivo_b")
 
-    entries = discover_packs(include_legacy=False, include_entrypoints=False)
+    entries = discover_packs(include_entrypoints=False)
 
     with pytest.raises(ValueError, match="store:a e store:b"):
         check_duplicates(entries)
@@ -190,4 +188,4 @@ def test_broken_store_pack_is_an_actionable_error(home):
     )
 
     with pytest.raises(PackLoadError, match="nao_existe"):
-        discover_packs(include_legacy=False, include_entrypoints=False)
+        discover_packs(include_entrypoints=False)

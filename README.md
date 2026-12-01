@@ -11,7 +11,7 @@ Framework de CLI extensível com interface TUI (Terminal User Interface) baseada
 
 - Interface TUI com input, output com quebra automática de linha (sem scroll horizontal) e dropdown de comandos
 - Arte em caracteres do boneco (com cigarro) escorado no nome estilizado, exibida como texto inicial no painel de saída
-- Carregamento dinâmico de plugins (basta criar um arquivo em `commands/`)
+- Carregamento dinâmico de plugins (packs em `packs/`, descobertos por entry point)
 - Comandos com prefixo `/` e suporte a argumentos (`--flag valor`)
 - Histórico de comandos navegável com `↑`/`↓`, persistido entre sessões
 - Dropdown de comandos ao digitar `/`, com descrição e compleção por `Tab`
@@ -33,32 +33,27 @@ Framework de CLI extensível com interface TUI (Terminal User Interface) baseada
 ```bash
 cd crivonansky
 
-# base: TUI, task runner e API REST (/docker, /db, /dev, /desktop)
-pip install -r requirements.txt
+# núcleo + ambiente de desenvolvimento/testes
+pip install -e ".[dev]"
 
-# extras por área
-pip install -r requirements-web.txt       # /web (convert + capture)
-pip install -r requirements-llm.txt       # /llm send
-pip install -r requirements-mapper.txt   # /mapper (PyYAML, sqlglot, pyperclip)
-pip install -r requirements-rag.txt      # /rag (sem dependências; cliente HTTP do backend)
-pip install -r requirements-watcher.txt  # /watcher (pyperclip; pasta usa só a stdlib)
-
-# ou tudo de uma vez
-pip install -r requirements-all.txt
+# packs: cada um declara as próprias dependências
+pip install ./packs/docker ./packs/web ./packs/mapper
 ```
 
-Sem o extra `web`, `/web convert` e `/web capture` respondem com a instrução de
-instalação em vez de estourar `ImportError`. O `/mapper` usa o
-`requirements-mapper.txt` no interpretador do CLI; o instalador também mantém um venv
-do plugin (`commands/complements/mapper/requirements.txt`) como `tools.python`. O
-`/rag` é apenas um cliente HTTP (stdlib); o backend `local-rag-system` mantém
-`requirements.txt` e venv próprios (Python 3.13+).
+Cada pack é um projeto independente em `packs/<nome>/` (com `pyproject.toml` e entry
+point `crivonansky.packs`). Para instalar sem pip, use `/pack install --ref packs/<nome>`
+(store em `state/packs`). O `/mapper` mantém um venv de runtime próprio
+(`state/packs/mapper/.venv`) criado por `/mapper install`; o `/rag` é apenas um cliente
+HTTP (stdlib) e o backend `local-rag-system` mantém venv próprio.
 
 ## Execução
 
 ```bash
-python crivonansky.py
+python -m crivonansky
 ```
+
+Na primeira execução, `crivonansky migrate` copia o `crivonansky.example.json` para o
+state dir (`%LOCALAPPDATA%\crivonansky` no Windows) e mescla o overlay local.
 
 ### Atalhos da TUI
 
@@ -258,9 +253,8 @@ As fontes ficam na seção `rag` do `crivonansky.json` (dados da máquina no ove
 sentido inverso, `mapper ask --context rag:docs` só consulta o RAG quando a fonte é
 pedida explicitamente e o pack `/rag` está registrado.
 
-O staging e os logs ficam em `commands/complements/rag/workspace/` (gitignored). O
-backend mantém o próprio venv e `requirements.txt`; `requirements-rag.txt` documenta a
-fronteira e não adiciona dependências ao interpretador do CLI.
+O staging e os logs ficam em `state/workspace/rag/` (gitignored). O backend mantém o
+próprio venv e `requirements.txt`; o pack não adiciona dependências ao interpretador do CLI.
 
 ### Watcher (`/watcher`)
 
@@ -349,43 +343,32 @@ crivonansky/
 │       ├── watcher.py     # Watch mode (watchdog)
 │       ├── loader.py      # load_runfile() dinâmico
 │       └── api.py         # API pública (task, src, dest, cmd)
-├── commands/              # Comandos
-│   ├── help.py
-│   └── packs/             # Um comando por domínio
-│       ├── mapper/       # /mapper (mapeamento de código e banco)
-│       ├── desktop/       # /desktop apps|task|metrics
-│       ├── docker/        # /docker env|exec|shell|logs
-│       ├── db/            # /db tools
-│       ├── web/           # /web convert|capture
-│       ├── dev/           # /dev run|git|plugin
-│       ├── llm/           # /llm send
-│       ├── rag/           # /rag list|import|sync|search|serve|ask
-│       └── watcher/       # /watcher list|clip|folder|run
-├── commands/complements/  # Dependências internas (não auto-descobertas)
-│   ├── task_plugin/
-│   ├── db_tools_plugin/
-│   ├── load_app_plugin/
-│   ├── work_analysis.py
-│   ├── mapper/           # Plugin autocontido (install, fixture, workspace)
-│   ├── rag_core/         # Biblioteca do /rag (config, HTTP, import, serve, prompt)
-│   └── watcher_core/     # Biblioteca do /watcher (fontes, regras, executor, loop)
-├── tui_app.py             # Interface TUI (Textual)
-├── tui_log.py             # Widget de output (wrap, reflow, busca, export)
-├── tui_logo.py            # Arte em caracteres do banner inicial
+├── src/crivonansky/       # SDK (núcleo)
+│   ├── cli/               # TUI + entrypoints
+│   ├── commands/          # /help e /pack (builtins)
+│   ├── plugins/           # descoberta (entry points + store)
+│   ├── packs/             # manifesto, dispatch, config e ganchos de UI
+│   ├── mcp/               # servidor MCP
+│   ├── run/               # task runner
+│   ├── security/          # redact
+│   ├── api/               # superfície pública para packs
+│   ├── paths.py           # state dir e config
+│   └── migrate.py         # migração única
+├── packs/                 # um projeto independente por pack
+│   ├── mapper/            # /mapper (fixture, tasks, install.ps1)
+│   ├── desktop/           # /desktop apps|task|metrics
+│   ├── docker/            # /docker env|exec|shell|logs
+│   ├── db/                # /db tools
+│   ├── web/               # /web convert|capture
+│   ├── dev/               # /dev run|git|plugin
+│   ├── llm/               # /llm send
+│   ├── rag/               # /rag list|import|sync|search|serve|ask
+│   └── watcher/           # /watcher list|clip|folder|run
+├── mcp_server.py          # shim do servidor MCP (comando do OpenCode)
 ├── api_server.py          # API REST (FastAPI)
-├── api.ps1                # Launcher da API (ativa o .venv)
-├── crivonansky.py         # Entry point
 ├── runfile.py             # Tasks do usuário (opcional)
-├── crivonansky.json       # Estrutura da config dos packs e do mapper (versionada)
-├── crivonansky.local.json # Dados da máquina (gitignored)
-├── requirements.txt       # Base
-├── requirements-web.txt   # Extra /web
-├── requirements-llm.txt   # Extra /llm
-├── requirements-mapper.txt # Extra /mapper (no interpretador do CLI)
-├── requirements-rag.txt    # Extra /rag (cliente HTTP; backend tem venv próprio)
-├── requirements-watcher.txt # Extra /watcher (pyperclip; pasta usa só a stdlib)
-├── requirements-all.txt   # Base + extras
-└── requirements-dev.txt   # Base + extras + pytest
+├── pyproject.toml         # dist do núcleo + extra [dev]
+└── tests/
 ```
 
 ---

@@ -3,7 +3,7 @@
 import sys
 import types
 
-from commands.help import HelpCommand
+from crivonansky.commands.help import HelpCommand
 from crivonansky.command import Command
 from crivonansky.registry import CommandRegistry
 

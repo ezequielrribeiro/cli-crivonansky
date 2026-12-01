@@ -4,30 +4,28 @@
 
 - Entry: `python -m crivonansky` (`src/crivonansky/cli/run.py`) — bootstraps registry, context, loader, executor (via `src/crivonansky/bootstrap.py:build_executor()`), then launches TUI.
 - REST API entry: `api_server.py` — FastAPI server exposing command execution over HTTP. Run via `python api_server.py` (or `.\api.ps1` which activates `.venv` first). Options: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload`.
-- Run: `python -m crivonansky` (or `.\run.ps1`, que ativa `.venv`, exporta `PYTHONPATH=src` e aponta `CRIVONANSKY_CONFIG` para a raiz).
-- Dependencies: `pip install -r requirements.txt` (Python 3.10+); extras: `requirements-web.txt` (`/web`), `requirements-llm.txt` (`/llm`), `requirements-mapper.txt` (`/mapper`), `requirements-watcher.txt` (`/watcher`), `requirements-all.txt`, `requirements-dev.txt` (tests).
+- Run: `python -m crivonansky` (ou `.\run.ps1`: ativa `.venv`, exporta `PYTHONPATH=src`/`CRIVONANSKY_PACKS` e roda `migrate` antes do comando).
+- Dependencies: `pip install -e ".[dev]"` (dev/testes; Python 3.10+). Cada pack declara as próprias deps no respectivo `packs/<nome>/pyproject.toml`; o núcleo instala só as base (textual, rich, fastapi...).
 
 ## Architecture
 
 - **`src/crivonansky/`** — framework: `Command` (ABC), `CommandRegistry`, `CLIContext`, `CommandParser` (uses `shlex`), `CommandExecutor` (captures stdout via `io.StringIO`), `load_commands` (dynamic import via `importlib`), and `result_block` (the `crivonansky-result` envelope + clipboard used by `/help`).
 - **`src/crivonansky/run/`** — task runner subsystem (gulp.js-style). `task`, `src`, `dest`, `series`, `parallel`, `watch`, `cmd`. Loads `runfile.py` dynamically. See dedicated section below.
-- **`src/commands/`** — plugins auto-discovered by `loader.py`. Any `.py` file with a class inheriting `Command` is loaded.
-- **`src/commands/`** — só `help.py` (plugin solto legado); packs vivem em `packs/` e são descobertos por `crivonansky.plugins`.
-- **`src/crivonansky/packs/`** — pack infrastructure: `manifest.py` (`PackManifest`/`SubCommand`), `dispatch.py` (`PackCommand`), `registry.py` (compatibilidade do layout legado) and `config.py` (`crivonansky.json` + `crivonansky.local.json`, stdlib JSON). Shared helpers in `helpers/` (`proc.py`: PowerShell/Docker; `markdown.py`: HTML→Markdown). One command per domain, handlers imported lazily.
-- **`src/crivonansky/plugins/`** — descoberta de packs (`discover_packs`): builtins, layout legado (`commands.packs`), `--pack-dir`/`CRIVONANSKY_PACKS`, entry points do grupo `crivonansky.packs` e store em `state/packs`; `schema.py` valida o `crivonansky-pack.json`/`[tool.crivonansky]` (api, platform, entry).
-- **`src/crivonansky/commands/`** — packs embutidos no SDK (`/pack`: list/install/remove/update/doctor); sempre disponíveis, sem instalação.
+- **`src/crivonansky/commands/`** — comandos embutidos no SDK: `/help` (`help.py`) e `/pack` (`pack.py` + `pack_handlers.py`); sempre disponíveis, sem instalação.
+- **`src/crivonansky/packs/`** — pack infrastructure: `manifest.py` (`PackManifest`/`SubCommand`), `dispatch.py` (`PackCommand`), `confirm.py`/`progress.py` (ganchos de UI) and `config.py` (state dir, stdlib JSON). Shared helpers in `helpers/` (`proc.py`: PowerShell/Docker; `markdown.py`: HTML→Markdown). One command per domain, handlers imported lazily.
+- **`src/crivonansky/plugins/`** — descoberta de packs (`discover_packs`): builtins, `--pack-dir`/`CRIVONANSKY_PACKS`, entry points do grupo `crivonansky.packs` e store em `state/packs`; `schema.py` valida o `crivonansky-pack.json`/`[tool.crivonansky]` (api, platform, entry).
 - **`packs/`** — todos os packs como distribuições independentes (`pyproject.toml` + `crivonansky-pack.json` + `src/crivonansky_pack_<nome>/`): `llm`, `docker`, `web`, `dev`, `db`, `desktop`, `rag`, `watcher` e `mapper`.
 - **TUI** (`src/crivonansky/cli/app.py` + `log.py` + `logo.py`) — Textual app. Built-in commands `/clear` and `/quit` are handled in TUI, not as plugins. No `on_mount`, `logo.banner()` é escrito no log como texto inicial (arte em caracteres do boneco com cigarro escorado no nome estilizado — versão compacta em telas estreitas — seguida da dica de `/help`); o cabeçalho exibe só o título. Dropdown on `/` key (with descriptions and `Tab` completion), history with `↑`/`↓` (persisted via `platformdirs`; override with `CRIVONANSKY_HISTORY`). A barra de comando é um `TextArea` com quebra automática de linha (`Enter` envia, `Tab` completa); o histórico abre do último comando digitado para o primeiro. `WrappingRichLog` wraps at the panel width, re-renders on resize (reflow), pauses auto-scroll on wheel-up and adds search (`Ctrl+F`), save (`Ctrl+S`), end (`F2`), wrap toggle (`F4`) and clear (`Ctrl+L`). Output export honors `CRIVONANSKY_OUTPUT_DIR`.
-- **Config files**: `crivonansky.json` na raiz é o default de desenvolvimento (o `run.ps1` exporta `CRIVONANSKY_CONFIG`); a config efetiva do usuário vive em `state_dir()/crivonansky.json`, com o overlay `crivonansky.local.json` ao lado.
-- **`src/crivonansky/paths.py`** — `state_dir()` (`CRIVONANSKY_HOME` ou platformdirs), `config_file()`, `pack_state_dir()`, `packs_store_dir()`, `runtime_dir()`. O pacote instalado é read-only; escrita sempre no state dir.
+- **Config files**: o template versionado é `src/crivonansky/crivonansky.example.json`; na primeira execução `crivonansky migrate` copia para `state_dir()/crivonansky.json`, mescla o overlay `crivonansky.local.json` e move workspaces antigos. `run.ps1` roda o migrate antes do comando.
+- **`src/crivonansky/paths.py`** — `state_dir()` (`CRIVONANSKY_HOME` ou platformdirs), `config_file()`, `example_file()`, `pack_state_dir()`, `packs_store_dir()`, `runtime_dir()`. O pacote instalado é read-only; escrita sempre no state dir.
 - **`src/crivonansky/api/`** — superfície pública para packs (`PackManifest`, `SubCommand`, `Option`, `Action`, `Args`, `paths`, `redact_*`, `result_block`, `proc`), estável dentro de `API_VERSION` (`src/crivonansky/version.py`).
-- **`core/` (raiz, só dev)** — shim `MetaPathFinder` que mapeia `core.*` → `crivonansky.*` para `runfile.local.py` e scripts antigos; **não** é empacotado e será removido na W5.
+- **`src/crivonansky/migrate.py`** — migração única (`python -m crivonansky migrate`): config inicial, merge de overlay/config antigos e workspaces legados.
 
 ## Commands
 
 | Command | File | Notes |
 |---|---|---|
-| `/help` | `src/commands/help.py` | Lists commands with each plugin `help_text` inside a `crivonansky-result` block (copied to clipboard) |
+| `/help` | `src/crivonansky/commands/help.py` | Lists commands with each plugin `help_text` inside a `crivonansky-result` block (copied to clipboard) |
 | `/pack` | `src/crivonansky/commands/pack.py` | Instalador de plugins: `list`, `install --ref <wheel\|dir\|.crivopack\|git+URL>`, `remove --name`, `update --name\|--all`, `doctor` |
 | `/desktop` | `packs/desktop/src/crivonansky_pack_desktop/pack.py` | `PLATFORM=win32`. `apps` (apps/workspaces + Virtual Desktop), `task` (start/resume/report/list) e `metrics` (trimestre). `VirtualDesktop11.exe` em `state/workspace/desktop/bin/` (não versionado) |
 | `/docker` | `packs/docker/src/crivonansky_pack_docker/pack.py` | Ambientes e contêineres: `env list\|start\|stop\|init` (config única), `exec`, `shell`, `logs` |
@@ -170,7 +168,6 @@ in `/mapper`; `/rag` covers manuals, tickets, wikis and other documents.
 | `crivonansky_pack_rag/core/ingest.py` | `import` (staging) → `publish` (`data/raw/<doc_type>/<prefix>/<kind>`) → `main.py ingest` |
 | `crivonansky_pack_rag/core/serve.py` | start/stop/status of the backend process per source (pid/log in `runs/`) |
 | `crivonansky_pack_rag/core/prompt.py`, `render.py` | `ask` budget and result rendering |
-| `requirements-rag.txt` | Documents the boundary: no CLI dependency; the backend keeps its own venv |
 
 Contract:
 
@@ -216,7 +213,6 @@ fontes são desacoplados para permitir novas origens depois.
 | `crivonansky_pack_watcher/core/executor.py` | Política global, injeção de `--yes`/`--no-clipboard`, subprocesso, redact |
 | `crivonansky_pack_watcher/core/loop.py` | Loop, dedupe, estado, logs e resultado no clipboard (opt-in) |
 | `crivonansky_pack_watcher/core/process.py`, `daemon.py` | Processo destacado, PID/stop/log, `--foreground` e `status` |
-| `requirements-watcher.txt` | `pyperclip` (somente para o clipboard) |
 
 Contrato:
 
@@ -326,10 +322,10 @@ def rebuild():
 ## Key conventions
 
 - **Plugin naming**: kebab-case for command name (`name = "my-command"`), snake_case for filename (`my_command.py`), PascalCase + `Command` suffix for class (`MyCommandCommand`).
-- **Plugin discovery**: any `.py` in `src/commands/` with a class inheriting `Command` (not `Command` itself) is auto-loaded (hoje só `help.py`). Packs vêm de `crivonansky.plugins.discover_packs()` — builtins, layout legado `commands.packs` (vazio desde a W4, removido na W5), `--pack-dir`/`CRIVONANSKY_PACKS`, entry points `crivonansky.packs` e store `state/packs`.
-- **New commands are packs, not loose plugins**: `src/commands/*.py` is frozen (`help.py` is the only loose plugin). Crie um **pacote instalável** com `/dev plugin --name <nome>` (pyproject + entry point + `crivonansky-pack.json` em `packs/<nome>/`) e instale com `/pack install --ref packs/<nome>`. O manifesto fica em `src/crivonansky_pack_<nome>/pack.py` e handlers implementam `def run(pack, args) -> (bool, dict | None)`. O mapper ainda vive em `packs/mapper/src/crivonansky_pack_mapper/` (W4).
+- **Plugin discovery**: não há mais plugin solto; `/help` e `/pack` são builtins do SDK. Packs vêm de `crivonansky.plugins.discover_packs()` — builtins, `--pack-dir`/`CRIVONANSKY_PACKS`, entry points `crivonansky.packs` e store `state/packs`.
+- **New commands are packs, not loose plugins**: crie um **pacote instalável** com `/dev plugin --name <nome>` (pyproject + entry point + `crivonansky-pack.json` em `packs/<nome>/`) e instale com `/pack install --ref packs/<nome>`. O manifesto fica em `src/crivonansky_pack_<nome>/pack.py` e handlers implementam `def run(pack, args) -> (bool, dict | None)`.
 - **Pack attributes**: `owns_help = True` makes the dispatcher own `--help` (per-subcommand help). Old command names were **removed** (no alias window): scripts and runfiles must use the pack form (`/docker env`, `/dev run`, `/desktop apps`).
-- **Config files**: packs read the single `crivonansky.json` via `src/crivonansky/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback for `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` — they live only there. The mapper uses the `mapper:` section of the same file (install writes it to the local overlay); `workspace/harness.yaml` is still read as a legacy fallback when that section is absent. `/rag` reads `rag.sources` from the same file; endpoints/paths are machine data and belong in the local overlay. `/watcher` reads `watcher.sources` (clipboard/folder, rules and machine paths) from the same file.
+- **Config files**: packs leem a config efetiva em `state_dir()/crivonansky.json` via `src/crivonansky/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json` ao lado, criada por `crivonansky migrate`). There is no legacy fallback for `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` — they live only there. The mapper uses the `mapper:` section of the same file (install writes it to the local overlay); `workspace/harness.yaml` is still read as a legacy fallback when that section is absent. `/rag` reads `rag.sources` from the same file; endpoints/paths are machine data and belong in the local overlay. `/watcher` reads `watcher.sources` (clipboard/folder, rules and machine paths) from the same file.
 - **`--help` / `-h`**: intercepted by `CommandExecutor` before `execute()` unless `command.owns_help` is true (packs handle it themselves). Plugins override `help_text` class attribute to customize.
 - **`execute` return contract**: every `execute(args)` must `return (sucesso: bool, dados: dict | None)`. `True` = success, `False` = failure; `dados` is an optional dict with developer-defined info. No code path may return `None` (the executor defensively treats `None` as `(True, None)`). The executor stores the tuple in `executor.last_result` for programmatic use.
 - **Parameters**: every parameter is named (`--option value` or `--option=value`); the only positional token is the action/verb (`env start`, `task report`) or the mapper task. Kebab-case on the command line, snake_case in the dict. Booleans accept `--flag`, `--no-flag` and `--flag=false`. `--option=value` is required when the value starts with `--`. Schema in `SubCommand.options`/`actions`; validation and typed coercion in `src/crivonansky/packs/args.py`. Mapper task parameters are declared in `TaskSpec.required`/`optional` and parsed by `crivonansky_pack_mapper/core/args.py`; the `run` subcommand uses `SubCommand(passthrough=True)` and receives the raw argv.
@@ -349,9 +345,9 @@ def rebuild():
 
 ## Testing
 
-- Run the automated tests with `.venv\Scripts\python.exe -m pytest tests -q` (mapper + command + TUI tests).
-- Packs have dedicated coverage: `tests/test_packs_dispatch.py`, `tests/test_packs_loader.py`, `tests/test_packs_config.py`, `tests/test_packs_commands.py`, `tests/test_packs_docker_db.py`, `tests/test_packs_desktop.py` and `tests/test_packs_rag.py`.
-- Distribuição/plugins: `tests/test_packaging.py`, `tests/test_core_shim.py`, `tests/test_paths.py`, `tests/test_api_surface.py`, `tests/test_no_legacy_imports.py`, `tests/test_plugins_schema.py`, `tests/test_plugins_discovery.py` e `tests/test_pack_command.py`.
+- Run the automated tests with `.venv\Scripts\python.exe -m pytest tests -q` (instale com `pip install -e ".[dev]"`).
+- Packs have dedicated coverage: `tests/test_packs_dispatch.py`, `tests/test_packs_config.py`, `tests/test_packs_commands.py`, `tests/test_packs_docker_db.py`, `tests/test_packs_desktop.py` and `tests/test_packs_rag.py`.
+- Distribuição/plugins: `tests/test_packaging.py`, `tests/test_paths.py`, `tests/test_api_surface.py`, `tests/test_no_legacy_imports.py`, `tests/test_migrate.py`, `tests/test_plugins_schema.py`, `tests/test_plugins_discovery.py` e `tests/test_pack_command.py`.
 - TUI tests (`tests/test_tui.py`) run headless via `App.run_test` inside `asyncio.run` (no `pytest-asyncio` dependency) and cover wrapping, reflow, search, history and status.
 - Validation is manual: `python -m crivonansky` (ou `.\run.ps1`) e digite os comandos.
 - Empacotamento: `python -m build` gera sdist + wheel em `dist/`; `tests/test_packaging.py` valida o `pyproject` contra o repo.
@@ -361,5 +357,5 @@ def rebuild():
 
 | File | Used by |
 |---|---|
-| `crivonansky.json` | Exemplo/default de desenvolvimento na raiz; a config efetiva do usuário é `state_dir()/crivonansky.json` (env `CRIVONANSKY_CONFIG`, `CRIVONANSKY_HOME`) |
-| `crivonansky.local.json` | Overlay local (gitignored) — paths/valores da máquina, merge profundo sobre o base, ao lado da config efetiva |
+| `src/crivonansky/crivonansky.example.json` | Template versionado do SDK; `crivonansky migrate` copia para `state_dir()/crivonansky.json` |
+| `state_dir()/crivonansky.json` | Config efetiva do usuário (`CRIVONANSKY_CONFIG`/`CRIVONANSKY_HOME`), com o overlay `crivonansky.local.json` ao lado |
