@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from core.parser import CommandParser
+from crivonansky.parser import CommandParser
 
 
 def test_quoted_question_is_one_argument():

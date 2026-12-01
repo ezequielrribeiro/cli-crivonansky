@@ -10,8 +10,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from tui_app import ConfirmScreen, MyCLIApp
-from tui_log import WrappingRichLog
+from crivonansky.cli.app import ConfirmScreen, MyCLIApp
+from crivonansky.cli.log import WrappingRichLog
 
 
 class FakeRegistry:

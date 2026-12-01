@@ -6,7 +6,7 @@ import json
 
 from commands.complements.watcher_core import process
 from commands.complements.watcher_core.sources import Event
-from core.bootstrap import build_executor
+from crivonansky.bootstrap import build_executor
 
 
 class FakeSource:

@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from core.packs import config as conf
+from crivonansky.packs import config as conf
 
 
 def write(path, data):

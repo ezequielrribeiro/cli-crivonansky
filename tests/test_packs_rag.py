@@ -15,7 +15,7 @@ from commands.complements.rag_core import serve as serve_core
 from commands.complements.rag_core import sources as rag_sources
 from commands.packs.mapper.handlers import ask as mapper_ask
 from commands.packs.rag.handlers import ask as ask_handler
-from core.bootstrap import build_executor
+from crivonansky.bootstrap import build_executor
 
 
 def _backend(tmp_path, **overrides) -> dict:

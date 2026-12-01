@@ -18,17 +18,17 @@ runfile.local.py
 scripts/local/
 
 # Harness: dependencias instaladas e artefatos gerados dentro do plugin
-commands/complements/mapper/vendor/
-commands/complements/mapper/workspace/
-commands/complements/harness/vendor/
-commands/complements/harness/workspace/
+**/mapper/vendor/
+**/mapper/workspace/
+**/harness/vendor/
+**/harness/workspace/
 
 # RAG: backend clonado, staging, logs e pids dentro do plugin
-commands/complements/rag/vendor/
-commands/complements/rag/workspace/
+**/rag/vendor/
+**/rag/workspace/
 
 # Watcher: logs, pids, stop files e estado dos observadores
-commands/complements/watcher/workspace/
+**/watcher/workspace/
 
 # Exportacoes da TUI (Ctrl+S)
 crivonansky-output-*.txt

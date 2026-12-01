@@ -5,7 +5,7 @@ import types
 
 import pytest
 
-from core.packs.args import (
+from crivonansky.packs.args import (
     INVALID_ACTION,
     INVALID_VALUE,
     MISSING_REQUIRED,
@@ -20,8 +20,8 @@ from core.packs.args import (
     usage_line,
     usage_lines,
 )
-from core.packs.dispatch import PackCommand
-from core.packs.manifest import PackManifest, SubCommand
+from crivonansky.packs.dispatch import PackCommand
+from crivonansky.packs.manifest import PackManifest, SubCommand
 
 
 def _spec(**kwargs):

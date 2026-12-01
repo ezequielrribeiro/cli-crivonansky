@@ -1,6 +1,6 @@
 """Testes da política global do MCP (`core.mcp.policy`)."""
 
-from core.mcp.policy import classify, describe, deny_reason, settings
+from crivonansky.mcp.policy import classify, describe, deny_reason, settings
 
 
 def _cfg(**node):

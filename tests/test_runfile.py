@@ -3,8 +3,8 @@
 import shutil
 from pathlib import Path
 
-from core.run.api import get_registry
-from core.run.loader import load_runfile
+from crivonansky.run.api import get_registry
+from crivonansky.run.loader import load_runfile
 
 ROOT = Path(__file__).resolve().parents[1]
 

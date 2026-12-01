@@ -12,8 +12,8 @@ from commands.complements.watcher_core import config
 from commands.complements.watcher_core import executor as executor_module
 from commands.complements.watcher_core.executor import Executor
 from commands.complements.mapper_core.sinks import emit as mapper_emit
-from core.bootstrap import build_executor
-from core.result_block import copy_to_clipboard
+from crivonansky.bootstrap import build_executor
+from crivonansky.result_block import copy_to_clipboard
 
 
 def _settings(**overrides):

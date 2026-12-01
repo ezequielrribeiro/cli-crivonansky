@@ -5,9 +5,9 @@ import types
 
 import pytest
 
-from core.packs.args import Action, Option
-from core.packs.dispatch import PackCommand
-from core.packs.manifest import PackManifest, SubCommand
+from crivonansky.packs.args import Action, Option
+from crivonansky.packs.dispatch import PackCommand
+from crivonansky.packs.manifest import PackManifest, SubCommand
 
 
 @pytest.fixture

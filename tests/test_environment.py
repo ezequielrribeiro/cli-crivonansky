@@ -6,8 +6,8 @@ import pytest
 
 from commands.packs.docker.handlers import env
 from commands.packs.docker.pack import PACK
-from core.packs import config as conf
-from core.packs.args import parse
+from crivonansky.packs import config as conf
+from crivonansky.packs.args import parse
 
 
 def _run(argv):

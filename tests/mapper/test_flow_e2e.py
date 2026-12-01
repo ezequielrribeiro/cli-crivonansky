@@ -5,7 +5,7 @@ import yaml
 from commands.complements.mapper_core.catalog import load_tasks
 from commands.complements.mapper_core.engine import MapperEngine
 from commands.complements.mapper_core.packs import manifests
-from core.packs.dispatch import PackCommand
+from crivonansky.packs.dispatch import PackCommand
 
 
 def _setup(tmp_path):

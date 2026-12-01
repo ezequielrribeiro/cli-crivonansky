@@ -8,7 +8,7 @@ from commands.complements.mapper_core.catalog import all_tasks, load_tasks
 from commands.complements.mapper_core.packs import mapper_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMANDS = ROOT / "commands"
+COMMANDS = ROOT / "src" / "commands"
 
 REMOVED_TASKS = {
     "shell:run",

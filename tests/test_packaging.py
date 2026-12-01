@@ -40,15 +40,21 @@ def test_descoberta_nao_leva_venv_nem_vendor(pyproject):
 
     # ``namespaces = true`` (default do pyproject) arrastaria .venv e vendor.
     assert find["namespaces"] is False
+    assert find["where"] == ["src"]
 
     excludes = " ".join(find["exclude"])
     assert ".venv" in excludes
     assert "vendor" in excludes
 
 
-def test_modulos_da_raiz_existem(pyproject):
-    for name in pyproject["tool"]["setuptools"]["py-modules"]:
-        assert (ROOT / f"{name}.py").is_file(), f"py-module ausente: {name}.py"
+def test_shims_de_dev_nao_sao_empacotados(pyproject):
+    """mcp_server.py/api_server.py servem só ao repo; o wheel não os leva."""
+    py_modules = pyproject["tool"]["setuptools"].get("py-modules", [])
+
+    assert "mcp_server" not in py_modules
+    assert "api_server" not in py_modules
+    assert (ROOT / "mcp_server.py").is_file()
+    assert (ROOT / "api_server.py").is_file()
 
 
 def test_scripts_apontam_para_modulos_reais(pyproject):
@@ -61,7 +67,7 @@ def test_package_data_cobre_a_fixture(pyproject):
     patterns = pyproject["tool"]["setuptools"]["package-data"][
         "commands.complements.mapper"
     ]
-    base = ROOT / "commands" / "complements" / "mapper"
+    base = ROOT / "src" / "commands" / "complements" / "mapper"
 
     matched = {
         path

@@ -14,8 +14,8 @@ import pytest
 
 from commands.complements.mapper_core.args import parse_run_args
 from commands.complements.mapper_core.catalog import all_tasks, load_tasks
-from core.packs.args import usage_line, usage_lines
-from core.packs.registry import discover
+from crivonansky.packs.args import usage_line, usage_lines
+from crivonansky.packs.registry import discover
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKS = ROOT / "commands" / "packs"

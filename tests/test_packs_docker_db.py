@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from core.bootstrap import build_executor
+from crivonansky.bootstrap import build_executor
 
 
 @pytest.fixture(scope="module")

@@ -2,7 +2,7 @@
   "version": 1,
   "docker": {
     "environments": {
-      "exemplo-locadora": "commands/complements/mapper/fixture/exemplo-locadora/docker-compose.yml"
+      "exemplo-locadora": "src/commands/complements/mapper/fixture/exemplo-locadora/docker-compose.yml"
     }
   },
   "desktop": {

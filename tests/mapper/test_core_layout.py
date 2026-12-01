@@ -5,6 +5,7 @@ import sys
 
 CORE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "src",
     "commands",
     "complements",
     "mapper_core",

@@ -8,7 +8,7 @@ from commands.complements.mapper_core import cli, packs
 from commands.complements.mapper_core.args import parse_run_args
 from commands.complements.mapper_core.task_types import TaskResult
 from commands.packs.mapper.handlers import ask as ask_handler
-from core.packs.dispatch import PackCommand
+from crivonansky.packs.dispatch import PackCommand
 
 
 def test_help_lists_lifecycle_and_contract_subcommands():

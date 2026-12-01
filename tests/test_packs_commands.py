@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from core.bootstrap import build_executor
+from crivonansky.bootstrap import build_executor
 
 PACKS = ("/docker", "/db", "/web", "/dev", "/llm", "/desktop", "/rag", "/watcher")
 

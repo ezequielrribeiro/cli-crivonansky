@@ -10,10 +10,10 @@ import os
 
 from commands.complements.mapper_core import packs
 from commands.complements.mapper_core.pack_manifest import MapperPackManifest
-from core.packs.registry import discover
+from crivonansky.packs.registry import discover
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-COMMANDS = os.path.join(ROOT, "commands")
+COMMANDS = os.path.join(ROOT, "src", "commands")
 
 
 def test_no_loose_mapper_commands():

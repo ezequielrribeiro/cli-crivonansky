@@ -4,8 +4,8 @@ import sys
 import types
 
 from commands.help import HelpCommand
-from core.command import Command
-from core.registry import CommandRegistry
+from crivonansky.command import Command
+from crivonansky.registry import CommandRegistry
 
 
 class _FakeCommand(Command):
@@ -89,7 +89,7 @@ def test_help_without_clipboard_still_returns_the_block(monkeypatch, capsys):
 
 
 def test_result_block_truncates_with_a_marker():
-    from core import result_block
+    from crivonansky import result_block
 
     text, truncated = result_block.truncate("x" * 400, 200)
 

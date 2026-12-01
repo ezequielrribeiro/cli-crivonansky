@@ -1,3 +1,11 @@
+import os
+import sys
+
+# Shim de desenvolvimento: com o repositório clonado o pacote vive em src/.
+_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src")
+if os.path.isdir(_SRC):
+    sys.path.insert(0, _SRC)
+
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeoutError
@@ -8,8 +16,8 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from core.bootstrap import build_executor
-from core.output import strip_markup
+from crivonansky.bootstrap import build_executor
+from crivonansky.output import strip_markup
 
 app = FastAPI(
     title="Crivonansky API",

@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import Path
 
-from core.run import task, series
+from crivonansky.run import task, series
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent / "scripts" / "maintenance"

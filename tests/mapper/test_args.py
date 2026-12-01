@@ -8,7 +8,7 @@ from commands.complements.mapper_core.args import (
     extract_project,
     parse_run_args,
 )
-from core.packs.args import ArgError
+from crivonansky.packs.args import ArgError
 
 
 def test_parse_run_args_converts_kebab_to_snake():

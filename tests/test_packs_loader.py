@@ -4,8 +4,8 @@ import textwrap
 
 import pytest
 
-from core.packs.registry import discover, load_packs, package_root
-from core.registry import CommandRegistry
+from crivonansky.packs.registry import discover, load_packs, package_root
+from crivonansky.registry import CommandRegistry
 
 
 def make_package(tmp_path, monkeypatch, name, packs):
@@ -27,8 +27,8 @@ def make_package(tmp_path, monkeypatch, name, packs):
 
 
 PACK_OK = """
-from core.packs.args import Option
-from core.packs.manifest import PackManifest, SubCommand
+from crivonansky.packs.args import Option
+from crivonansky.packs.manifest import PackManifest, SubCommand
 
 PACK = PackManifest(
     COMMAND="demo",
@@ -109,7 +109,7 @@ def test_real_package_is_discoverable():
 
 
 def test_executor_registers_packs_without_duplicates():
-    from core.bootstrap import build_executor
+    from crivonansky.bootstrap import build_executor
 
     executor = build_executor()
     names = list(executor.registry.all())

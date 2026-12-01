@@ -2,8 +2,8 @@
 
 import json
 
-import core.mcp.server as mcp_server
-from core.mcp import policy
+import crivonansky.mcp.server as mcp_server
+from crivonansky.mcp import policy
 
 
 def _config(**node):

@@ -44,36 +44,28 @@ all = [
 dev = ["pytest>=8.0", "pyyaml>=6.0", "build>=1.2"]
 
 [project.scripts]
-crivonansky = "crivonansky:main"
-crivo = "crivonansky:main"
+crivonansky = "crivonansky.cli.run:main"
+crivo = "crivonansky.cli.run:main"
 
 [tool.setuptools]
 # Em pyproject.toml o default de include-package-data é ``true``; desligamos
 # para que o wheel só leve o que estiver explícito em ``package-data`` (e para
 # silenciar o aviso de "package would be ignored" em ``fixture/``).
 include-package-data = false
-
-# Módulos soltos na raiz. Em W1 (rename core -> crivonansky) eles passam para
-# src/crivonansky/ e esta lista encolhe para os shims de compatibilidade.
-py-modules = [
-  "crivonansky",
-  "tui_app",
-  "tui_log",
-  "tui_logo",
-  "api_server",
-  "mcp_server",
-]
+package-dir = {"" = "src"}
+# mcp_server.py/api_server.py ficam só como shims de dev (não vão para o wheel).
 
 [tool.setuptools.packages.find]
 namespaces = false
-include = ["core*", "commands*"]
+where = ["src"]
+include = ["crivonansky*", "commands*"]
 # Guarda-corpo: venv do mapper (179 MB) e código vendorizado não podem entrar
 # no wheel. ``namespaces = false`` já os exclui (não têm __init__.py), mas a
 # lista explícita protege contra regressão.
 exclude = ["*vendor*", "*.venv*", "*tests*"]
 
 [tool.setuptools.dynamic]
-version = { attr = "core.version.__version__" }
+version = { attr = "crivonansky.version.__version__" }
 
 [tool.setuptools.package-data]
 # Fixture do mapper: dados versionados que o wheel precisa carregar.
@@ -86,3 +78,7 @@ version = { attr = "core.version.__version__" }
   "requirements.txt",
   "README.md",
 ]
+
+[tool.pytest.ini_options]
+# Dev/testes: o pacote vive em src/ e não é instalado no venv do projeto.
+pythonpath = ["src"]

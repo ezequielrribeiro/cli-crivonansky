@@ -8,5 +8,9 @@ if (-not (Test-Path $py)) {
     exit 1
 }
 
-& $py (Join-Path $root "crivonansky.py") @args
+$env:PYTHONPATH = (Join-Path $root "src")
+$config = Join-Path $root "crivonansky.json"
+if (Test-Path $config) { $env:CRIVONANSKY_CONFIG = $config }
+
+& $py -m crivonansky @args
 exit $LASTEXITCODE

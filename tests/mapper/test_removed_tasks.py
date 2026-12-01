@@ -7,7 +7,7 @@ from commands.complements.mapper_core.task_types import TaskContext
 from commands.complements.mapper.tasks import jit
 
 ROOT = Path(__file__).resolve().parents[2]
-EXAMPLE = ROOT / "commands" / "complements" / "mapper" / "mapper.example.json"
+EXAMPLE = ROOT / "src" / "commands" / "complements" / "mapper" / "mapper.example.json"
 
 
 def test_removed_tasks_are_not_registered():
