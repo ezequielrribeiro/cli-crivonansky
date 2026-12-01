@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Instalar dependências
+        run: pip install -r requirements-dev.txt
+
+      - name: Testes
+        run: python -m pytest tests -q
+
+      - name: Build (sdist + wheel)
+        run: python -m build
+
+      - name: Smoke do wheel instalado
+        shell: pwsh
+        run: |
+          python -m venv .smoke
+          .smoke\Scripts\python -m pip install --upgrade pip
+          $wheel = Get-ChildItem dist\*.whl | Select-Object -First 1 -ExpandProperty FullName
+          .smoke\Scripts\python -m pip install $wheel
+          .smoke\Scripts\crivo.exe /help
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-py${{ matrix.python-version }}
+          path: dist/*
+          if-no-files-found: error

@@ -1,0 +1,88 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crivonansky"
+description = "CLI extensível com TUI, packs de domínio, task runner e API REST"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dynamic = ["version"]
+dependencies = [
+  "textual==8.2.7",
+  "rich==15.0.0",
+  "platformdirs==4.10.0",
+  "watchdog==6.0.0",
+  "fastapi==0.116.1",
+  "uvicorn==0.35.0",
+  "pydantic==2.13.5",
+]
+
+[project.optional-dependencies]
+# Extras por área: espelham requirements-*.txt até a fase W5 (que os remove).
+llm = ["requests==2.32.3"]
+web = [
+  "requests==2.32.3",
+  "beautifulsoup4==4.13.4",
+  "markdownify==1.2.2",
+  "selenium==4.45.0",
+]
+mapper = ["pyperclip>=1.8", "sqlglot>=30.0"]
+watcher = ["pyperclip>=1.8"]
+# O /rag é só cliente HTTP (stdlib); o backend tem venv próprio.
+rag = []
+all = [
+  "requests==2.32.3",
+  "beautifulsoup4==4.13.4",
+  "markdownify==1.2.2",
+  "selenium==4.45.0",
+  "pyperclip>=1.8",
+  "sqlglot>=30.0",
+]
+dev = ["pytest>=8.0", "pyyaml>=6.0", "build>=1.2"]
+
+[project.scripts]
+crivonansky = "crivonansky:main"
+crivo = "crivonansky:main"
+
+[tool.setuptools]
+# Em pyproject.toml o default de include-package-data é ``true``; desligamos
+# para que o wheel só leve o que estiver explícito em ``package-data`` (e para
+# silenciar o aviso de "package would be ignored" em ``fixture/``).
+include-package-data = false
+
+# Módulos soltos na raiz. Em W1 (rename core -> crivonansky) eles passam para
+# src/crivonansky/ e esta lista encolhe para os shims de compatibilidade.
+py-modules = [
+  "crivonansky",
+  "tui_app",
+  "tui_log",
+  "tui_logo",
+  "api_server",
+  "mcp_server",
+]
+
+[tool.setuptools.packages.find]
+namespaces = false
+include = ["core*", "commands*"]
+# Guarda-corpo: venv do mapper (179 MB) e código vendorizado não podem entrar
+# no wheel. ``namespaces = false`` já os exclui (não têm __init__.py), mas a
+# lista explícita protege contra regressão.
+exclude = ["*vendor*", "*.venv*", "*tests*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "core.version.__version__" }
+
+[tool.setuptools.package-data]
+# Fixture do mapper: dados versionados que o wheel precisa carregar.
+"commands.complements.mapper" = [
+  "fixture/*",
+  "fixture/*/*",
+  "fixture/*/*/*",
+  "fixture/*/*/*/*",
+  "*.ps1",
+  "requirements.txt",
+  "README.md",
+]
