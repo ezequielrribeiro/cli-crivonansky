@@ -45,13 +45,39 @@ def ledger_path(ctx, target: str, write: str | None = None) -> str:
     return os.path.join(_audits_dir(ctx), f"{slugify(target)}-removal.json")
 
 
+def _python_hits(ctx, matchers: list[str]) -> list[dict]:
+    """Fallback sem ripgrep: varredura textual com as mesmas exclusões."""
+    root = legacy_repo(ctx)
+    pattern = re.compile("|".join(re.escape(item) for item in matchers if item))
+    skipped = {".git", "node_modules", "vendor", "dist", "build", "__pycache__", ".venv"}
+    hits: list[dict] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(name for name in dirnames if name not in skipped)
+        for name in sorted(filenames):
+            path = os.path.join(dirpath, name)
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                    for number, line in enumerate(handle, 1):
+                        if pattern.search(line):
+                            hits.append(
+                                {
+                                    "path": os.path.relpath(path, root).replace("\\", "/"),
+                                    "line": number,
+                                    "text": line.strip()[:500],
+                                }
+                            )
+            except OSError:
+                continue
+    return hits
+
+
 def _rg_hits(ctx, matchers: list[str]) -> tuple[list[dict], str]:
     binary = rg_bin(ctx)
-    if not binary:
-        return [], "ripgrep (rg) não encontrado"
     pattern = "|".join(re.escape(item) for item in matchers if item)
     if not pattern:
         return [], "sem matchers"
+    if not binary:
+        return _python_hits(ctx, matchers), ""
     cmd = [
         binary,
         "-n",

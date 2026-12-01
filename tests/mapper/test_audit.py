@@ -95,3 +95,18 @@ def test_verify_without_ledger(tmp_path):
 
     assert data["ok"] is False
     assert data["status"] == "unknown"
+
+
+def test_audit_falls_back_without_ripgrep(tmp_path, monkeypatch):
+    """Sem `rg` no PATH, a varredura textual acha as mesmas referências."""
+    ctx, _repo = _ctx(tmp_path)
+    assert skeleton.handle(ctx, {}).success
+    assert links.handle(ctx, {}).success
+    monkeypatch.setattr(audit, "rg_bin", lambda _ctx: None)
+
+    ledger = audit.create(ctx, "tb_veiculos")
+
+    assert ledger["verdict"]["status"] == "found"
+    classes = {item["class"]: item for item in ledger["classes"]}
+    assert classes["embedded-sql"]["status"] == "found"
+    assert classes["docs"]["status"] == "found"

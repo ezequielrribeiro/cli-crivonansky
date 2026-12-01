@@ -33,6 +33,7 @@ dev = [
   "selenium==4.45.0",
   "pyperclip>=1.8",
   "sqlglot>=30.0",
+  "ast-grep-py>=0.38",
 ]
 # Necessário apenas para gerar o executável stub (scripts/build_exe.ps1).
 exe = ["pyinstaller>=6.0"]

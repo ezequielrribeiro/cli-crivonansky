@@ -157,6 +157,14 @@ _FALLBACK: dict[str, list[tuple[re.Pattern, int, str]]] = {
             1,
             "function",
         ),
+        (
+            # Declarações de método fora do corpo (`void bar();`).
+            re.compile(
+                r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:const\s*)?;"
+            ),
+            1,
+            "function",
+        ),
         (re.compile(r"\bnamespace\s+(\w+)", re.M), 1, "namespace"),
     ],
     ".ex": [
