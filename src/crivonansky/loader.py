@@ -1,21 +1,32 @@
-import os
-import sys
+"""Descoberta de comandos soltos (``commands/*.py``) e dos packs.
+
+Os packs são descobertos por :func:`crivonansky.packs.registry.load_packs`
+(enquanto a W2 não troca por entry points).
+"""
+
 import importlib
+import importlib.util
 import inspect
+import os
 
 from crivonansky.command import Command
 from crivonansky.packs.registry import load_packs
 
-# Raiz do projeto (diretório que contém `core/` e `commands/`), para que o
-# loader não dependa do diretório atual.
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def _package_path(package: str) -> str:
+    try:
+        spec = importlib.util.find_spec(package)
+    except ModuleNotFoundError as exc:  # pragma: no cover - erro de instalação
+        raise ImportError(f"pacote de comandos não encontrado: {package}") from exc
+
+    if spec is None or not spec.submodule_search_locations:
+        raise ImportError(f"pacote de comandos não encontrado: {package}")
+
+    return list(spec.submodule_search_locations)[0]
 
 
 def load_commands(registry, context, package="commands"):
-    package_path = os.path.join(PROJECT_ROOT, package.replace(".", os.sep))
-
-    if PROJECT_ROOT not in sys.path:
-        sys.path.insert(0, PROJECT_ROOT)
+    package_path = _package_path(package)
 
     for file in os.listdir(package_path):
         if file.endswith(".py") and not file.startswith("__"):
@@ -36,5 +47,5 @@ def load_commands(registry, context, package="commands"):
                         name = f"/{name}"
                     registry.register(name, instance)
 
-    # Packs: um comando por domínio (+ aliases deprecados), em commands/packs/.
+    # Packs: um comando por domínio, descobertos em commands/packs/.
     load_packs(registry, context)

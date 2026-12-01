@@ -3,8 +3,8 @@
 JSON puro (stdlib) para não adicionar PyYAML ao CLI base; o ``mapper.yaml`` é
 específico do plugin do mapper e continua isolado no venv dele.
 
-Precedência: ``path`` explícito → ``CRIVONANSKY_CONFIG`` → ``crivonansky.json``
-na raiz do projeto. O overlay ``crivonansky.local.json`` (não versionado) é
+Precedência: ``path`` explícito → ``CRIVONANSKY_CONFIG`` → state dir do usuário
+(``CRIVONANSKY_HOME``). O overlay ``crivonansky.local.json`` (não versionado) é
 aplicado por merge profundo de mapeamentos.
 """
 
@@ -12,21 +12,16 @@ from __future__ import annotations
 
 import copy
 import json
-import os
 from pathlib import Path
 
-DEFAULT_FILENAME = "crivonansky.json"
-LOCAL_SUFFIX = ".local.json"
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+from crivonansky import paths
+
+DEFAULT_FILENAME = paths.CONFIG_NAME
+LOCAL_SUFFIX = paths.LOCAL_SUFFIX
 
 
 def config_path(path: str | None = None) -> Path:
-    if path:
-        return Path(path)
-    env = os.environ.get("CRIVONANSKY_CONFIG")
-    if env:
-        return Path(env)
-    return PROJECT_ROOT / DEFAULT_FILENAME
+    return paths.config_file(path)
 
 
 def local_path(path: Path) -> Path:
