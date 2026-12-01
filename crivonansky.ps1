@@ -7,7 +7,10 @@ if (Test-Path (Join-Path $root "packs")) {
 }
 
 $py = Join-Path $root ".venv\Scripts\python.exe"
-if (-not (Test-Path $py)) { $py = "py" }
+if (-not (Test-Path $py)) {
+    $py = (Get-Command python -ErrorAction SilentlyContinue).Source
+    if (-not $py) { $py = "py" }
+}
 
 & $py -m crivonansky @args
 exit $LASTEXITCODE

@@ -78,7 +78,6 @@ Tudo em `state_dir()` = `%LOCALAPPDATA%\crivonansky` (ou `CRIVONANSKY_HOME`):
 | `runtime/venv` | dependências base do núcleo |
 | `packs/<nome>` | packs instalados via `/pack install` (store) |
 | `workspace/<pack>` | dados: knowledge, runs, logs, graph.sqlite, fila do watcher |
-| `logs/` | logs auxiliares |
 
 O pacote instalado é **read-only**; nada é escrito dentro dele.
 
@@ -105,7 +104,7 @@ crivonansky --version
 |---|---|
 | Atualizar um pack | `/pack update --name <comando>` (reinstala da origem gravada) ou pip |
 | Atualizar o núcleo | `pip install --upgrade` / substituir o zip portátil |
-| Reverter o núcleo | `pip install crivonansky==<versão-anterior>` ou restaurar o zip anterior |
+| Reverter o núcleo | instale o wheel da release anterior (`pip install <caminho>/crivonansky-<versão>.whl`) ou restaure o zip anterior |
 | Reverter um pack | `/pack remove --name <x>` e instalar a versão anterior |
 | Preservar dados | faça backup de `state_dir()/workspace` antes |
 | Remover tudo | apague `state_dir()` (config, runtime, packs e dados) |

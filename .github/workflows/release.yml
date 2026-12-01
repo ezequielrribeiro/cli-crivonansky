@@ -30,6 +30,10 @@ jobs:
         run: python scripts/release.py --clean --exe --portable
 
       - name: Publicar release
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create ${{ github.ref_name }} dist/* --title ${{ github.ref_name }} --generate-notes
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $files = (Get-ChildItem dist -File).FullName
+          gh release create $tag $files --title $tag --generate-notes
