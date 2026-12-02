@@ -4,8 +4,12 @@ import json
 import os
 import re
 
-import sqlglot
-from sqlglot import exp
+try:  # sqlglot é opcional: code:* funciona sem ele; db:* avisa quando falta.
+    import sqlglot
+    from sqlglot import exp
+except ImportError:  # pragma: no cover - exercitado em ambiente sem sqlglot
+    sqlglot = None
+    exp = None
 
 from crivonansky_pack_mapper.core import redact
 from crivonansky_pack_mapper.core.catalog import register
@@ -25,6 +29,25 @@ from crivonansky_pack_mapper.core.util import (
 
 # Dialetos com coletor ao vivo (via `docker exec`). Os demais usam dump.
 LIVE_DIALECTS = {"mysql", "mariadb", "postgres"}
+
+SQLGLOT_HINT = (
+    "sqlglot não está instalado no interpretador atual. "
+    "Instale com `pip install sqlglot` ou rode `/mapper install` "
+    "(as deps do pack vão para o interpretador do CLI)."
+)
+
+
+def _missing_sqlglot(task: str) -> TaskResult | None:
+    """Bloqueio explícito das tarefas de banco que exigem sqlglot."""
+    if sqlglot is not None:
+        return None
+    return TaskResult(
+        False,
+        f"{task}: sqlglot não instalado",
+        details=SQLGLOT_HINT,
+        exit_code=2,
+        status="unavailable",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -639,6 +662,10 @@ def _write_outputs(ctx, catalog: dict) -> list[str]:
 # Handlers
 # ---------------------------------------------------------------------------
 def handle_snapshot(ctx, params):
+    missing = _missing_sqlglot("db:snapshot")
+    if missing:
+        return missing
+
     source = str(params.get("source") or "auto").lower()
 
     try:
@@ -826,6 +853,10 @@ def _masked_columns(ctx, select, rules) -> tuple[set[int], int, str | None]:
 
 
 def handle_query(ctx, params):
+    missing = _missing_sqlglot("db:query")
+    if missing:
+        return missing
+
     sql = params.get("sql")
     if not sql:
         return TaskResult(False, "parâmetro 'sql' obrigatório", exit_code=2)

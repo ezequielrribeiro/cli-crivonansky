@@ -239,3 +239,31 @@ def test_write_config_preserves_declared_projects(tmp_path, monkeypatch):
 def test_fixture_lifecycle_is_not_in_ops():
     assert not hasattr(ops, "start")
     assert not hasattr(ops, "stop")
+
+
+def test_real_template_workspace_is_outside_the_plugin():
+    data = config_template.render_dict()
+
+    assert data["workspace"] == config_template.STATE_WORKSPACE.as_posix()
+    assert not data["workspace"].startswith(config_template.PLUGIN_ROOT.as_posix())
+    assert data["tools"]["python"].endswith("/.venv/Scripts/python.exe")
+
+
+def test_write_config_force_preserves_projects(tmp_path, monkeypatch):
+    import json
+
+    base = tmp_path / "crivonansky.json"
+    base.write_text(json.dumps({"mapper": {"workspace": "old"}}), encoding="utf-8")
+    overlay = base.with_name("crivonansky.local.json")
+    overlay.write_text(
+        json.dumps({"mapper": {"projects": {"cli": {}}}}), encoding="utf-8"
+    )
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(base))
+    monkeypatch.setattr(ops, "resolve_config", lambda *a, **k: str(base))
+
+    _target, note = ops._write_config(force=True, project="cli")
+
+    data = json.loads(overlay.read_text(encoding="utf-8"))["mapper"]
+    assert data["projects"] == {"cli": {}}
+    assert data["workspace"] == config_template.STATE_WORKSPACE.as_posix()
+    assert "preservado" in note

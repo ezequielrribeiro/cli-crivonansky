@@ -4,8 +4,8 @@
 
 .DESCRIPTION
   Verifica Python 3.10+ e Git; cria o venv do plugin com os
-  requirements; instala requirements-mapper.txt no interpretador do CLI; e
-  grava a secao mapper em crivonansky.local.json a partir de
+  requirements; instala os requirements no interpretador do CLI (``HostPython``,
+  quando informado) e grava a secao mapper em crivonansky.local.json a partir de
   mapper.example.json.
 
   Tudo fica dentro do plugin:
@@ -606,19 +606,40 @@ Upgrade-Pip $pluginPip
 Write-Host "    instalando requirements do plugin ..."
 Install-Pip $pluginPip @("-r", $requirements)
 
+# As tarefas do mapper rodam dentro do processo do CLI (não no venv do pack):
+# sem sqlglot/pyperclip no interpretador do CLI, `mapper run` falha. O venv do
+# pack continua existindo para `tools.python`/diagnóstico.
+$hostPip = $HostPython
+if (-not $hostPip -or -not (Test-Path -LiteralPath $hostPip)) {
+    $hostPip = $pluginPip
+    Write-Warn "HostPython nao informado; deps do mapper instaladas so no venv do pack"
+}
+$hostReal = (Resolve-Path -LiteralPath $hostPip).Path
+$pluginReal = (Resolve-Path -LiteralPath $pluginPip).Path
+if ($hostReal -ne $pluginReal) {
+    Write-Host "    instalando requirements no interpretador do CLI: $hostPip"
+    Upgrade-Pip $hostPip
+    Install-Pip $hostPip @("-r", $requirements)
+}
+else {
+    Write-Ok "interpretador do CLI e o venv do pack sao o mesmo; deps ja instaladas"
+}
+
 # ---------------------------------------------------------------------------
 # 4. Config do workspace
 # ---------------------------------------------------------------------------
 Write-Step "Gerando a secao mapper em crivonansky.local.json"
 
-if ((Test-Path $writeConfig) -and (Test-Path $pluginPip)) {
+if ((Test-Path $writeConfig) -and (Test-Path $hostPip)) {
     $configArgs = @($writeConfig)
     if ($ForceConfig) { $configArgs += "--force" }
-    $config = Invoke-Native (@($pluginPip) + $configArgs)
+    # O script importa ``crivonansky`` (para gravar no overlay local); por isso
+    # roda no interpretador do CLI, não no venv do pack.
+    $config = Invoke-Native (@($hostPip) + $configArgs)
     if ($config.ExitCode -ne 0) { throw "Falha ao gerar a secao mapper`n$($config.Output)" }
 }
 else {
-    Write-Warn "scripts\write_config.py nao encontrado; secao mapper nao foi gerada"
+    Write-Warn "scripts\write_config.py ou interpretador do CLI nao encontrado; secao mapper nao foi gerada"
 }
 
 # ---------------------------------------------------------------------------

@@ -54,3 +54,22 @@ def test_hook_script_without_projects_stays_flat():
 
     assert "PROJECT" not in script
     assert "--project" not in script
+
+
+def test_hook_script_exports_env_and_disables_clipboard():
+    script = hooks._build_script(
+        ["code:skeleton"],
+        r"C:\runtime\python.exe",
+        "crivonansky",
+        r"C:\state\crivonansky.json",
+        r"C:\ws\runs\hooks.log",
+        project="cli",
+        src_root=r"C:\portable\src",
+        packs_root=r"C:\portable\packs",
+    )
+
+    assert 'export PYTHONPATH="C:/portable/src"' in script
+    assert 'export CRIVONANSKY_PACKS="C:/portable/packs"' in script
+    assert "CRIVONANSKY_NO_CLIPBOARD=1" in script
+    assert "--no-clipboard" in script
+    assert 'PYTHON="C:/runtime/python.exe"' in script

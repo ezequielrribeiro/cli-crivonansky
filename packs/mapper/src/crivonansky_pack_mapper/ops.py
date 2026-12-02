@@ -15,6 +15,8 @@ import os
 import sys
 from pathlib import Path
 
+from crivonansky import paths
+
 from crivonansky_pack_mapper.core.bootstrap import ensure_deps
 from .config_template import config_path, write_default_config
 from crivonansky_pack_mapper.core.progress import Progress
@@ -75,13 +77,13 @@ def ensure_config(config_path_arg: str | None = None, force: bool = False) -> st
 
 
 def config_info(config_path_arg: str | None = None, project: str | None = None) -> dict:
-    workspace = PLUGIN_ROOT / "workspace"
+    workspace = paths.pack_state_dir("mapper")
     info = {
         "plugin": str(PLUGIN_ROOT),
         "config": resolve_config(config_path_arg) or str(config_path(PLUGIN_ROOT)),
         "workspace": str(workspace),
         "fixture": str(FIXTURE_ROOT),
-        "venv": str(PLUGIN_ROOT / ".venv"),
+        "venv": str(paths.packs_store_dir() / "mapper" / ".venv"),
     }
     if project:
         info["project"] = str(project)
@@ -300,7 +302,7 @@ def _write_config(
         overview = {}
 
     declared = overview.get("projects") or {}
-    if declared:
+    if declared and not force:
         chosen = f"; projeto: {project}" if project else ""
         return (
             str(overview.get("path") or resolve_config(config_path_arg) or ""),
@@ -312,7 +314,14 @@ def _write_config(
         force=force,
         **({"target_config": config_path_arg} if config_path_arg else {}),
     )
-    return str(path), (f"projeto: {project}" if project else "")
+    note = f"projeto: {project}" if project else ""
+    if declared:
+        note = (
+            f"{note}; {len(declared)} projeto(s) preservado(s)"
+            if note
+            else f"{len(declared)} projeto(s) preservado(s)"
+        )
+    return str(path), note
 
 
 def install(

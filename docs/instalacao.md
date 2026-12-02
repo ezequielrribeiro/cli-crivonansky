@@ -14,22 +14,22 @@ as próprias dependências.
 
 **https://github.com/ezequielrribeiro/cli-crivonansky/releases/latest**
 
-A release atual é a **v0.1.1**. Cada release publica 14 arquivos: o núcleo (wheel +
+A release atual é a **v0.2.0**. Cada release publica 14 arquivos: o núcleo (wheel +
 sdist), o pacote portátil, o `Crivonansky.exe`, os 9 `.crivopack` (um por pack) e o
 `SHA256SUMS`.
 
 Pelo navegador, baixe o arquivo desejado. Pelo terminal (GitHub CLI), baixe tudo:
 
 ```powershell
-gh release download v0.1.1 -R ezequielrribeiro/cli-crivonansky -D .\crivo-release
+gh release download v0.2.0 -R ezequielrribeiro/cli-crivonansky -D .\crivo-release
 ```
 
 Confira a integridade antes de usar:
 
 ```powershell
 cd .\crivo-release
-$line = Select-String SHA256SUMS -Pattern "crivonansky-0.1.1-portable.zip"
-(Get-FileHash .\crivonansky-0.1.1-portable.zip -Algorithm SHA256).Hash.ToLower() -eq `
+$line = Select-String SHA256SUMS -Pattern "crivonansky-0.2.0-portable.zip"
+(Get-FileHash .\crivonansky-0.2.0-portable.zip -Algorithm SHA256).Hash.ToLower() -eq `
   $line.Line.Split(' ')[0]
 ```
 
@@ -37,26 +37,33 @@ $line = Select-String SHA256SUMS -Pattern "crivonansky-0.1.1-portable.zip"
 
 ### 1. Pacote portátil (Windows)
 
-Baixe `crivonansky-0.1.1-portable.zip` e extraia:
+Baixe `crivonansky-0.2.0-portable.zip` e extraia:
 
 ```powershell
-Expand-Archive .\crivonansky-0.1.1-portable.zip -DestinationPath .\Crivonansky
-.\Crivonansky\Crivonansky.exe
+Expand-Archive .\crivonansky-0.2.0-portable.zip -DestinationPath .\Crivonansky
+cd .\Crivonansky
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+.\Crivonansky.exe
 ```
 
 O zip contém:
 
 ```
-Crivonansky.exe        # launcher (duplo clique)
-crivonansky.cmd        # alternativa via terminal
-src/crivonansky/       # SDK
-packs/                 # fontes dos packs (descobertos por CRIVONANSKY_PACKS)
+Crivonansky.exe          # launcher (duplo clique)
+crivonansky.cmd          # alternativa via terminal
+mcp_server.py            # entrada do MCP (OpenCode etc.)
+setup.ps1                # cria .venv e prepara o /mapper
+requirements-portable.txt
+src/crivonansky/         # SDK
+packs/                   # fontes dos packs (descobertos por CRIVONANSKY_PACKS)
 ```
 
 > O `.exe` é um **launcher**: exige **Python 3.10+** no PATH (`python`/`py`). O
-> zip já traz `src/` e `packs/`, então não é preciso instalar mais nada.
+> `setup.ps1` cria `.venv\` e instala as dependências base + as do `/mapper`;
+> `crivonansky.cmd` e `Crivonansky.exe` passam a usar esse `.venv`
+> automaticamente.
 
-Na primeira execução o Crivonansky:
+Sem `setup.ps1`, na primeira execução o Crivonansky:
 
 1. cria `%LOCALAPPDATA%\crivonansky` (config, runtime, packs e dados);
 2. copia o `crivonansky.example.json` para lá;
@@ -66,14 +73,39 @@ Na primeira execução o Crivonansky:
 As execuções seguintes abrem direto (~1 s). Sem abrir a TUI:
 
 ```powershell
-.\Crivonansky\Crivonansky.exe --version
-.\Crivonansky\Crivonansky.exe doctor
+.\Crivonansky.exe --version
+.\Crivonansky.exe doctor
 ```
+
+MCP (OpenCode), usando o `.venv` portátil:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "crivonansky": {
+        "type": "local",
+        "command": [
+          "C:/caminho/Crivonansky/.venv/Scripts/python.exe",
+          "C:/caminho/Crivonansky/mcp_server.py"
+        ],
+        "protocol": "legacy",
+        "codemode": true
+      }
+    }
+  }
+}
+```
+
+O `/mapper` precisa de `sqlglot`/`pyperclip` no **interpretador do CLI** (não só
+no venv do pack). O `setup.ps1` e `/mapper install` cuidam disso; `code:*`
+funciona mesmo sem `sqlglot`, e `db:*` avisa quando falta.
 
 Instalar um pack offline a partir dos `.crivopack` da release:
 
 ```powershell
-.\Crivonansky\Crivonansky.exe /pack install --ref .\crivo-release\docker-0.1.1.crivopack
+.\Crivonansky.exe /pack install --ref .\crivo-release\docker-0.1.1.crivopack
 ```
 
 Offline: defina `CRIVONANSKY_WHEELHOUSE` com uma pasta de wheels e o bootstrap
@@ -85,7 +117,7 @@ instala com `--no-index`. Para pular o bootstrap: `--no-bootstrap` ou
 ```powershell
 python -m venv .crivo
 .\.crivo\Scripts\Activate.ps1
-pip install .\crivo-release\crivonansky-0.1.1-py3-none-any.whl
+pip install .\crivo-release\crivonansky-0.2.0-py3-none-any.whl
 crivo /help
 ```
 
@@ -113,7 +145,7 @@ Com a TUI aberta:
 /pack list            # packs descobertos e a origem de cada um
 /pack doctor          # valida API, plataforma, config e duplicidade
 /docker env list      # depende de docker.environments na config
-/mapper install       # cria o venv do mapper e grava a seção de config
+/mapper install       # instala as deps do mapper no interpretador do CLI
 /clear                # limpa o log
 /quit                 # sai
 ```
@@ -141,8 +173,9 @@ crivonansky docker env list      # o "/" inicial é opcional
   pip e é o **único formato publicado na release**. `/pack install` também aceita
   wheel/diretório/git localmente (desenvolvimento).
 - `--purge` também apaga os dados do pack em `state/workspace/<nome>`.
-- `/mapper` precisa de um venv próprio: `/mapper install` (cria
-  `state/packs/mapper/.venv`).
+- `/mapper` precisa das dependências (`sqlglot`, `pyperclip`) no interpretador
+  do CLI: `/mapper install` instala no `HostPython` e mantém
+  `state/packs/mapper/.venv` para `tools.python`/diagnóstico.
 
 ## Desenvolver um pack
 

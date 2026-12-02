@@ -90,6 +90,9 @@ def build_portable(dest: Path) -> Path | None:
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(exe, "Crivonansky.exe")
         archive.write(ROOT / "crivonansky.cmd", "crivonansky.cmd")
+        archive.write(ROOT / "mcp_server.py", "mcp_server.py")
+        archive.write(ROOT / "requirements-portable.txt", "requirements-portable.txt")
+        archive.write(ROOT / "scripts" / "setup_portable.ps1", "setup.ps1")
         for path in sorted((ROOT / "src" / "crivonansky").rglob("*")):
             add(archive, path, path.relative_to(ROOT).as_posix())
         for pack in sorted((ROOT / "packs").iterdir()):

@@ -82,3 +82,32 @@ def test_pack_mapper_package_data_cobre_a_fixture():
 
     missing = sorted(str(path.relative_to(base)) for path in expected - matched)
     assert not missing, f"fixture fora do wheel: {missing[:10]}"
+
+
+def _requirement_name(line: str) -> str:
+    line = line.split("#", 1)[0].strip()
+    for separator in ("==", ">=", "<=", "~=", "!=", ">", "<", "["):
+        line = line.split(separator, 1)[0]
+    return line.strip().lower()
+
+
+def test_portable_requirements_cobrem_nucleo_e_mapper():
+    from crivonansky.bootstrap.deps import BASE_REQUIREMENTS
+
+    text = (ROOT / "requirements-portable.txt").read_text(encoding="utf-8")
+    names = {
+        _requirement_name(line)
+        for line in text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+
+    for requirement in BASE_REQUIREMENTS:
+        assert _requirement_name(requirement) in names, requirement
+    assert {"sqlglot", "pyperclip"} <= names
+
+
+def test_artefatos_da_portatil_existem():
+    assert (ROOT / "mcp_server.py").is_file()
+    assert (ROOT / "requirements-portable.txt").is_file()
+    assert (ROOT / "scripts" / "setup_portable.ps1").is_file()
+

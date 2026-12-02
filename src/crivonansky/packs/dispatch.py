@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import sys
 
-from rich.markup import escape
-
 from crivonansky.command import Command
 from crivonansky.packs.args import ArgError, parse, usage_line, usage_lines
 from crivonansky.packs.manifest import PackManifest, SubCommand
 
 _HELP_TOKENS = ("--help", "-h", "help")
+
+
+def _escape(text: str) -> str:
+    """Escapa markup do Rich sob demanda.
+
+    O servidor MCP importa este módulo sem as dependências base; manter o
+    import de ``rich`` no topo impediria o servidor de iniciar em um Python
+    "pelado". Só a execução do pack (com o venv completo) precisa do Rich.
+    """
+    from rich.markup import escape
+
+    return escape(text)
 
 
 def _wants_help(rest: list[str]) -> bool:
@@ -84,7 +94,7 @@ class PackCommand(Command):
 
         spec = self.manifest.SUBS.get(sub)
         if spec is None:
-            print(f"[red]subcomando desconhecido: {escape(sub)}[/red]")
+            print(f"[red]subcomando desconhecido: {_escape(sub)}[/red]")
             print(self.get_usage())
             return False, {
                 "error": f"subcomando desconhecido: {sub}",
@@ -98,7 +108,7 @@ class PackCommand(Command):
         try:
             parsed = parse(spec, list(rest)) if not spec.passthrough else None
         except ArgError as exc:
-            print(f"[red]{escape(exc.message)}[/red]")
+            print(f"[red]{_escape(exc.message)}[/red]")
             print(self._sub_usage(sub, spec))
             return False, exc.payload(self._error_usage(sub, spec, list(rest)))
 

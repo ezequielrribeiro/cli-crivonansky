@@ -36,6 +36,8 @@ def _build_script(
     config_path: str,
     log_path: str,
     project: str | None = None,
+    src_root: str | None = None,
+    packs_root: str | None = None,
 ) -> str:
     lines = [
         "#!/bin/sh",
@@ -44,6 +46,12 @@ def _build_script(
         f'CRIVO_MODULE="{_q(crivo_module)}"',
         f'CONFIG="{_q(config_path)}"',
     ]
+    if src_root:
+        lines.append(f'export PYTHONPATH="{_q(src_root)}"')
+    if packs_root:
+        lines.append(f'export CRIVONANSKY_PACKS="{_q(packs_root)}"')
+    # O hook roda fora do MCP/TUI: nunca deve sobrescrever o clipboard.
+    lines.append("export CRIVONANSKY_NO_CLIPBOARD=1")
     if project:
         lines.append(f'PROJECT="{_q(project)}"')
     lines += [
@@ -55,10 +63,31 @@ def _build_script(
     for task in tasks:
         lines.append(
             f'  "$PYTHON" -m "$CRIVO_MODULE" mapper run "{task}" --config "$CONFIG"'
-            f'{project_arg} >> "$LOG" 2>&1'
+            f'{project_arg} --no-clipboard >> "$LOG" 2>&1'
         )
     lines.append(") &")
     return "\n".join(lines) + "\n"
+
+
+def _hook_roots() -> tuple[str, str]:
+    """``(src, packs)`` do núcleo para o hook, quando o pacote é um checkout.
+
+    No venv instalado por pip não há ``src/`` nem ``packs/`` ao lado: nesse caso
+    o próprio interpretador já importa o pacote e os packs vêm de entry points.
+    """
+    from crivonansky import paths as core_paths
+
+    app = core_paths.app_dir()
+    src_root = ""
+    if app.name == "src" or (app / "crivonansky").is_dir():
+        src_root = str(app)
+
+    packs_root = os.environ.get("CRIVONANSKY_PACKS") or ""
+    if not packs_root:
+        candidate = app.parent / "packs"
+        if candidate.is_dir():
+            packs_root = str(candidate)
+    return src_root, packs_root
 
 
 def _settings(config: dict) -> tuple[list[str], str, str]:
@@ -91,6 +120,7 @@ def install(config: dict) -> list[str]:
     python_exe = sys.executable
     crivo_module = "crivonansky"
     config_path = config.get("_path") or os.path.join(get_workspace(config), "mapper.yaml")
+    src_root, packs_root = _hook_roots()
 
     script = _build_script(
         tasks,
@@ -99,6 +129,8 @@ def install(config: dict) -> list[str]:
         config_path,
         log,
         project=config.get("_project") or None,
+        src_root=src_root or None,
+        packs_root=packs_root or None,
     )
     installed = []
 

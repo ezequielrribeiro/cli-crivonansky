@@ -144,9 +144,14 @@ Notes:
   must remain importable **without** PyYAML/sqlglot: `discover()` os importa no boot.
   So that `/mapper install` works on a bare host venv, keep heavy imports inside methods.
 - Mapper runtime deps são declaradas em `packs/mapper/pyproject.toml` (entram com o
-  wheel); `crivonansky_pack_mapper/requirements.txt` é o venv de runtime usado por
-  `tools.python` (criado por `/mapper install` em `state/packs/mapper/.venv`).
+  wheel) e em `crivonansky_pack_mapper/requirements.txt`. As tarefas rodam **dentro**
+  do processo do CLI, então o `/mapper install` instala os requirements no
+  `HostPython` (o `sys.executable` do CLI) além de manter
+  `state/packs/mapper/.venv` para `tools.python`/diagnóstico.
   `bootstrap.ensure_deps()` only checks — it never inserts site-packages into `sys.path`.
+  `tasks/db.py` e `tasks/links.py` importam `sqlglot` de forma tolerante: `code:*`
+  funciona sem ele; `db:snapshot`/`db:query` respondem `unavailable` e `db:links`
+  cai no modo heurístico.
 - **Never name a mapper module after a stdlib module.** The plugin had a `types.py`
   that shadowed the stdlib `types` whenever the mapper folder landed on `sys.path`
   (pip/venv subprocesses, running from the folder) and broke installs; it is now
@@ -158,6 +163,25 @@ Notes:
 - `run.ps1` forwards `@args` to `python -m crivonansky`, so `.\run.ps1 mapper ...` works.
 - Mapper tests: `python -m pytest tests/mapper -q` (host venv or the plugin `.venv`).
 - Full reference: `crivonansky_pack_mapper/README.md`.
+
+### Integração MCP/portátil
+
+- **Este repositório é o projeto `cli-crivonansky`** em `.crivonansky.json`.
+  Ao navegar/alterar o código, use a skill `mapper` + MCP `crivonansky`
+  (`map_brief`/`map_verify` antes; `map_index` depois de editar).
+- `mcp_server.py` (raiz) insere `src/` no `sys.path` **e** exporta
+  `PYTHONPATH`/`CRIVONANSKY_PACKS` no ambiente, para os subprocessos do CLI. O
+  servidor sobe sem as deps base porque `packs/dispatch.py` importa `rich` sob
+  demanda (`_escape`).
+- `config_template` grava o workspace padrão em
+  `paths.pack_state_dir("mapper")` (`%LOCALAPPDATA%\crivonansky\workspace\mapper`),
+  nunca dentro do pacote. `--workspace` sobrescreve.
+- `hooks.py` exporta `PYTHONPATH`/`CRIVONANSKY_PACKS`, define
+  `CRIVONANSKY_NO_CLIPBOARD=1` e passa `--no-clipboard` no script gerado.
+- A distribuição portátil traz `mcp_server.py`, `requirements-portable.txt` e
+  `setup.ps1`; o `setup.ps1` cria `.venv` e o `crivonansky.cmd`/`Crivonansky.exe`
+  passam a usá-lo. `tests/test_mcp_portability.py` guarda o shim e o import sem
+  Rich; `tests/mapper/test_optional_sqlglot.py` guarda o modo sem sqlglot.
 
 ## RAG plugin (`/rag`)
 

@@ -523,8 +523,11 @@ Note que cada requisição cria um executor **novo** (via `core/bootstrap.py:bui
 ## MCP (OpenCode)
 
 O `mcp_server.py` é uma fachada fina do servidor **MCP stdio** nativo
-(`core/mcp/`), sem dependências externas. Ele expõe **todos** os comandos do
-registry por três ferramentas genéricas e chama o CLI por subprocesso:
+(`core/mcp/`), sem dependências externas. Ele insere `src/` no `sys.path` e
+exporta `PYTHONPATH`/`CRIVONANSKY_PACKS` para os subprocessos do CLI, então
+funciona tanto no checkout quanto na distribuição portátil. Expõe **todos** os
+comandos do registry por três ferramentas genéricas e chama o CLI por
+subprocesso:
 
 | Ferramenta | Função |
 |---|---|
@@ -540,10 +543,10 @@ Atalhos declarativos podem ser criados em `mcp.shortcuts` (ex.: `brief` vira
 "mcp": {
   "allow_write": false,
   "allow_destructive": false,
-  "timeout": 900,
-  "max_chars": 60000,
+  "timeout": 1800,
+  "max_timeout": 3600,
+  "max_chars": 80000,
   "default_intent": "write",
-  "commands": {"/mapper": {"default": "write", "read_when": ["run code:search"]}},
   "deny_patterns": ["(?i)\\bgit\\s+push\\b.*--force"],
   "allowed_roots": ["."],
   "redact": {"enabled": true},
@@ -551,6 +554,11 @@ Atalhos declarativos podem ser criados em `mcp.shortcuts` (ex.: `brief` vira
   "log": ""
 }
 ```
+
+> O `/mapper` já tem classificação embutida: `code:skeleton`, `db:snapshot`,
+> `db:links`, `code:brief` e `knowledge:verify` são `read` e atualizam o mapa
+> sem `allow_write`. Não é preciso (e não se deve) sobrescrever `/mapper` em
+> `mcp.commands`.
 
 Exemplo de configuração (`.opencode/opencode.jsonc`):
 
@@ -564,12 +572,17 @@ Exemplo de configuração (`.opencode/opencode.jsonc`):
         "command": ["C:/projetos/cli-crivonansky/.venv/Scripts/python.exe",
                     "C:/projetos/cli-crivonansky/mcp_server.py"],
         "cwd": "C:/projetos/cli-crivonansky",
-        "codemode": false
+        "codemode": true
       }
     }
   }
 }
 ```
+
+Na distribuição portátil, aponte para `<portátil>\.venv\Scripts\python.exe` e
+`<portátil>\mcp_server.py`. Se o servidor 0.2.0+ for usado por um cliente que
+sonda o protocolo novo, acrescente `"protocol": "legacy"` para evitar a
+sondagem (o servidor fala o handshake clássico).
 
 - Leituras rodam direto; `write` exige `mcp.allow_write` (ou
   `CRIVONANSKY_ALLOW_WRITE=1`); `destructive` exige `mcp.allow_destructive`.

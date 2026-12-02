@@ -18,8 +18,12 @@ import shutil
 from bisect import bisect_right
 from functools import lru_cache
 
-import sqlglot
-from sqlglot import exp
+try:  # sqlglot é opcional: sem ele a extração cai no modo heurístico.
+    import sqlglot
+    from sqlglot import exp
+except ImportError:  # pragma: no cover - exercitado em ambiente sem sqlglot
+    sqlglot = None
+    exp = None
 
 from crivonansky_pack_mapper.core.catalog import register
 from ..filters import config_excludes, iter_files
@@ -900,6 +904,11 @@ def handle(ctx, params):
         f"({format_duration(elapsed)})"
     )
     notes = [f"stack: {profile.name} | dialeto SQL: {profile.db_dialect}"]
+    if sqlglot is None:
+        notes.append(
+            "sqlglot ausente: análise heurística (instale `sqlglot` ou rode "
+            "`/mapper install` para o parse completo)"
+        )
     if store_note:
         notes.append(store_note)
     if skipped.get("build_artifacts"):

@@ -1,8 +1,13 @@
 """Geração da seção ``mapper`` no ``crivonansky.local.json``.
 
-O ``mapper.example.json`` é a fonte única do template (com o marcador
-``{{PLUGIN_ROOT}}``); o instalador substitui o marcador e grava a seção
-``mapper`` no overlay local da config única.
+O ``mapper.example.json`` é a fonte única do template (com os marcadores
+``{{PLUGIN_ROOT}}``, ``{{WORKSPACE}}`` e ``{{VENV}}``); o instalador substitui os
+marcadores e grava a seção ``mapper`` no overlay local da config única.
+
+O workspace padrão fica no *state dir* do usuário
+(``paths.pack_state_dir("mapper")``), nunca dentro do pacote/da distribuição:
+assim os mapas sobrevivem a upgrades. ``workspace`` permite apontar outro
+diretório (máquina/CI).
 """
 
 import json
@@ -20,37 +25,42 @@ STATE_WORKSPACE = paths.pack_state_dir("mapper")
 STATE_VENV = paths.packs_store_dir() / "mapper" / ".venv"
 
 
-def workspace_dir(plugin_root=None, create: bool = True) -> Path:
-    if plugin_root:
-        workspace = Path(plugin_root) / "workspace"
-    else:
-        workspace = STATE_WORKSPACE
+def workspace_dir(workspace=None, create: bool = True) -> Path:
+    """Workspace do mapper (state por padrão; ``workspace`` explícito vence)."""
+    target = Path(workspace).expanduser() if workspace else STATE_WORKSPACE
     if create:
-        workspace.mkdir(parents=True, exist_ok=True)
-    return workspace
+        target.mkdir(parents=True, exist_ok=True)
+    return target
 
 
-def config_path(plugin_root=None) -> Path:
-    """Caminho do ``mapper.yaml`` legado (leitura/migração)."""
-    return workspace_dir(plugin_root, create=False) / "mapper.yaml"
+def config_path(plugin_root=None, workspace=None) -> Path:
+    """Caminho do ``mapper.yaml`` legado (leitura/migração).
+
+    Com ``plugin_root`` e sem ``workspace``, mantém o layout antigo
+    (``<plugin>/workspace/mapper.yaml``) para que instalações legadas continuem
+    sendo encontradas por :func:`ops.resolve_config`.
+    """
+    if workspace is None and plugin_root:
+        workspace = Path(plugin_root) / "workspace"
+    return workspace_dir(workspace, create=False) / "mapper.yaml"
 
 
-def render(plugin_root=None) -> str:
+def render(plugin_root=None, workspace=None) -> str:
     """Template JSON com os marcadores substituídos (compatibilidade/documentação)."""
     root = Path(plugin_root or PLUGIN_ROOT).resolve()
-    workspace = workspace_dir(plugin_root, create=False)
+    target_workspace = workspace_dir(workspace, create=False)
     template = (root / TEMPLATE_NAME).read_text(encoding="utf-8")
     return (
         template.replace(TOKEN, root.as_posix())
-        .replace(WORKSPACE_TOKEN, workspace.as_posix())
+        .replace(WORKSPACE_TOKEN, target_workspace.as_posix())
         .replace(VENV_TOKEN, STATE_VENV.as_posix())
     )
 
 
-def render_dict(plugin_root=None) -> dict:
-    """Template convertido em objeto, com caminhos absolutos do plugin."""
+def render_dict(plugin_root=None, workspace=None) -> dict:
+    """Template convertido em objeto, com caminhos absolutos do plugin/state."""
     root = Path(plugin_root or PLUGIN_ROOT).resolve()
-    data = json.loads(render(root))
+    data = json.loads(render(root, workspace))
     if not isinstance(data, dict):
         raise ValueError(
             f"{TEMPLATE_NAME} deve render um objeto (recebido {type(data).__name__})"
@@ -62,14 +72,16 @@ def write_default_config(
     plugin_root=None,
     force: bool = False,
     target_config=None,
+    workspace=None,
 ) -> Path:
     """Grava a seção ``mapper`` no overlay local e devolve a config base.
 
     ``target_config`` permite apontar para outro ``crivonansky.json`` (usado
-    nos testes). Sem ``force``, uma seção já preenchida é preservada.
+    nos testes) e ``workspace`` troca o workspace padrão (state). Sem ``force``,
+    uma seção já preenchida é preservada.
     """
     root = Path(plugin_root or PLUGIN_ROOT).resolve()
-    data = render_dict(root)
+    data = render_dict(root, workspace)
 
     from crivonansky.packs.config import config_path as root_config_path, set_section
 
