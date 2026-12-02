@@ -753,7 +753,7 @@ $env:CRIVONANSKY_PACKS = "$R\packs"
 
 ---
 
-## 11. Decisões pendentes (preciso da sua confirmação)
+## 11. Decisões (aplicadas na v0.2.0)
 
 1. **Estado**: manter no padrão do usuário
    (`%LOCALAPPDATA%\crivonansky`) — recomendado — ou criar um state dentro da
