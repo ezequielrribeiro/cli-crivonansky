@@ -14,22 +14,22 @@ as próprias dependências.
 
 **https://github.com/ezequielrribeiro/cli-crivonansky/releases/latest**
 
-A release atual é a **v0.2.2**. Cada release publica 14 arquivos: o núcleo (wheel +
+A release atual é a **v0.2.3**. Cada release publica 14 arquivos: o núcleo (wheel +
 sdist), o pacote portátil, o `Crivonansky.exe`, os 9 `.crivopack` (um por pack) e o
 `SHA256SUMS`.
 
 Pelo navegador, baixe o arquivo desejado. Pelo terminal (GitHub CLI), baixe tudo:
 
 ```powershell
-gh release download v0.2.2 -R ezequielrribeiro/cli-crivonansky -D .\crivo-release
+gh release download v0.2.3 -R ezequielrribeiro/cli-crivonansky -D .\crivo-release
 ```
 
 Confira a integridade antes de usar:
 
 ```powershell
 cd .\crivo-release
-$line = Select-String SHA256SUMS -Pattern "crivonansky-0.2.2-portable.zip"
-(Get-FileHash .\crivonansky-0.2.2-portable.zip -Algorithm SHA256).Hash.ToLower() -eq `
+$line = Select-String SHA256SUMS -Pattern "crivonansky-0.2.3-portable.zip"
+(Get-FileHash .\crivonansky-0.2.3-portable.zip -Algorithm SHA256).Hash.ToLower() -eq `
   $line.Line.Split(' ')[0]
 ```
 
@@ -37,10 +37,10 @@ $line = Select-String SHA256SUMS -Pattern "crivonansky-0.2.2-portable.zip"
 
 ### 1. Pacote portátil (Windows)
 
-Baixe `crivonansky-0.2.2-portable.zip` e extraia:
+Baixe `crivonansky-0.2.3-portable.zip` e extraia:
 
 ```powershell
-Expand-Archive .\crivonansky-0.2.2-portable.zip -DestinationPath .\Crivonansky
+Expand-Archive .\crivonansky-0.2.3-portable.zip -DestinationPath .\Crivonansky
 cd .\Crivonansky
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 .\Crivonansky.exe
@@ -117,7 +117,7 @@ instala com `--no-index`. Para pular o bootstrap: `--no-bootstrap` ou
 ```powershell
 python -m venv .crivo
 .\.crivo\Scripts\Activate.ps1
-pip install .\crivo-release\crivonansky-0.2.2-py3-none-any.whl
+pip install .\crivo-release\crivonansky-0.2.3-py3-none-any.whl
 crivo /help
 ```
 
