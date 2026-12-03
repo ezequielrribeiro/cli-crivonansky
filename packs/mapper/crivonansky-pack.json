@@ -3,7 +3,7 @@
   "package": "crivonansky_pack_mapper",
   "entry": "crivonansky_pack_mapper.pack:PACK",
   "api": ">=2,<3",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Mapeamento de código-fonte e banco de dados (JIT + grafo)",
   "platform": "",
   "config_section": "mapper",
