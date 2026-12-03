@@ -123,6 +123,81 @@ def test_links_uses_dialect_for_confidence(tmp_path):
     assert mysql_links[0]["confidence"] == "heuristic"
 
 
+def test_python_links_ignore_imports_inside_comment_quotes(tmp_path):
+    """Apóstrofo em comentário não pode engolir ``from datetime import datetime``.
+
+    O extrator textual de aspas abria uma "string" em ``# It's`` que atravessava
+    o ``from datetime import datetime`` e a heurística lia ``FROM datetime`` como
+    tabela. O caminho Python usa o AST e ignora comentários.
+    """
+    ctx = _ctx(
+        tmp_path,
+        {"stack": "python"},
+        "app/repositorio.py",
+        "# It's um módulo\n"
+        "from datetime import datetime\n"
+        "\n"
+        'SQL = "SELECT * FROM usuarios"\n'
+        "# wasn't that nice\n",
+    )
+
+    result = links.handle(ctx, {})
+
+    assert result.success
+    assert [(item["table"], item["line"]) for item in _read_links(tmp_path)] == [
+        ("usuarios", 4)
+    ]
+
+
+def test_python_links_extract_multiline_concat_and_fstring(tmp_path):
+    ctx = _ctx(
+        tmp_path,
+        {"stack": "python"},
+        "app/repositorio.py",
+        '"""It\'s o módulo.\n'
+        "\n"
+        "SELECT * FROM ignorada_em_docstring\n"
+        '"""\n'
+        "from datetime import datetime\n"
+        "\n"
+        "SQL = (\n"
+        '    "SELECT u.id "\n'
+        '    "FROM usuarios u "\n'
+        '    "JOIN pedidos p ON p.usuario_id = u.id"\n'
+        ")\n"
+        "\n"
+        "def atualizar(conn, tabela):\n"
+        '    return conn.execute(f"SELECT * FROM {tabela} WHERE id = %s", (id_,))\n',
+    )
+
+    result = links.handle(ctx, {})
+
+    assert result.success
+    tables = {item["table"] for item in _read_links(tmp_path)}
+    assert tables == {"usuarios", "pedidos", "ignorada_em_docstring"}
+    assert "datetime" not in tables
+
+
+def test_python_links_fallback_masks_comments_on_syntax_error(tmp_path):
+    ctx = _ctx(
+        tmp_path,
+        {"stack": "python"},
+        "legado.py",
+        "print 'python 2'\n"
+        "# don't\n"
+        "from datetime import datetime\n"
+        'sql = "SELECT * FROM usuarios"\n'
+        "# wasn't\n",
+    )
+
+    result = links.handle(ctx, {})
+
+    assert result.success
+    assert [(item["table"], item["line"]) for item in _read_links(tmp_path)] == [
+        ("usuarios", 4)
+    ]
+
+
 def test_links_reports_unknown_stack(tmp_path):
     ctx = TaskContext(
         config={

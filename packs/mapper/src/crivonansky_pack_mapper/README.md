@@ -365,6 +365,10 @@ contém a linha (resolvido pelo esqueleto). Regras de resolução relevantes:
 - **Concatenação.** Heredoc/nowdoc e concatenações com literal são analisadas; uma
   concatenação só de variáveis (`"{$a}.{$b}"`) não é SQL e não bloqueia a string que a
   contém.
+- **Python.** A extração usa o AST: comentários, strings triplas, prefixos (`r`/`b`/`f`),
+  concatenação implícita e f-strings são respeitados, então `from datetime import
+  datetime` (ou um apóstrofo em `# don't`) não vira vínculo com tabela. Arquivos que não
+  compilam caem no extrator textual com os comentários mascarados.
 - **Esqueleto.** O `code:skeleton` usa a mesma regra: o `project.json` lista a tabela
   **sem** o qualificador.
 

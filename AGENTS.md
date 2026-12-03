@@ -125,6 +125,10 @@ Notes:
   `legacy.exclude`/`skeleton.exclude` and `skeleton.max_symbols` control the scan/output.
   PHP files with mixed HTML are masked before parsing, so symbols/SQL after `<script>`
   or HTML comments are not lost.
+- Python SQL extraction in `db:links` uses `ast`, so comments, triple-quoted
+  strings, prefixes and implicit concatenation are respected;
+  `from datetime import datetime` is not read as `FROM datetime`. Files that do not
+  compile fall back to the textual extractor with comments masked.
 - `db:links` accepts schema-qualified tables, literal (`schema_a.tb_x`) or PHP
   interpolated (`{$this->db}.tb_x`, `$this->db.tb_x`); the qualifier is masked before
   `sqlglot` and returned as `schema`/`schema_ref` in the link. Class properties resolve

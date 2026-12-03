@@ -11,6 +11,7 @@ símbolo (função/método) que contém cada ocorrência a partir do esqueleto
 * ``code-db-links.md``, ``fk-inferred.md``, ``includes.md`` e ``tables/<tabela>.md``.
 """
 
+import ast
 import json
 import os
 import re
@@ -261,6 +262,108 @@ def _merge_spans(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
+def _mask_python_comments(text: str) -> str:
+    """Troca comentários ``#`` por espaços, preservando linhas (fora de strings).
+
+    Usado apenas no fallback de arquivos que não compilam: sem isso um apóstrofo
+    em ``# don't`` abre uma "string" pelo casamento textual de aspas.
+    """
+    out: list[str] = []
+    index = 0
+    length = len(text)
+    quote = ""
+    while index < length:
+        char = text[index]
+        if quote:
+            if text.startswith(quote, index):
+                out.append(quote)
+                index += len(quote)
+                quote = ""
+            elif char == "\\" and index + 1 < length:
+                out.append(text[index : index + 2])
+                index += 2
+            else:
+                out.append(char)
+                index += 1
+        elif char in "'\"":
+            quote = char * 3 if text.startswith(char * 3, index) else char
+            out.append(quote)
+            index += len(quote)
+        elif char == "#":
+            while index < length and text[index] != "\n":
+                out.append(" ")
+                index += 1
+        else:
+            out.append(char)
+            index += 1
+    return "".join(out)
+
+
+def _python_string_text(node) -> str | None:
+    """Reconstrói o texto de uma expressão de string Python.
+
+    Cobre literal, f-string (cada valor interpolado vira ``{}``), concatenação
+    (``+``), formatação ``%`` e ``str.format``. Devolve ``None`` quando a
+    expressão não é (só) texto.
+    """
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        parts: list[str] = []
+        for value in node.values:
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                parts.append(value.value)
+            else:
+                parts.append("{}")
+        return "".join(parts)
+    if isinstance(node, ast.BinOp):
+        left = _python_string_text(node.left)
+        if isinstance(node.op, ast.Mod):
+            return left
+        if isinstance(node.op, ast.Add):
+            right = _python_string_text(node.right)
+            if left is not None or right is not None:
+                return (left or "") + (right or "")
+        return None
+    if isinstance(node, ast.Call):
+        func = node.func
+        if isinstance(func, ast.Attribute) and func.attr == "format":
+            return _python_string_text(func.value)
+    return None
+
+
+def _iter_sql_python(text: str):
+    """Candidatos a SQL em um arquivo Python, a partir do AST.
+
+    O casamento textual de aspas de ``_iter_sql`` confunde a léxica do Python:
+    um apóstrofo em ``# don't``/docstring abre uma "string" que atravessa linhas
+    e engole instruções como ``from datetime import datetime`` — que a
+    heurística então lê como ``FROM datetime`` (tabela). O AST respeita
+    comentários, strings triplas, prefixos (``r``/``b``/``f``) e concatenação
+    implícita. Arquivos que não compilam caem no extrator textual com os
+    comentários mascarados.
+    """
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return _iter_sql(_mask_python_comments(text))
+
+    found: list[tuple[int, str]] = []
+
+    def walk(node) -> None:
+        sql = _python_string_text(node)
+        if sql is not None and SQL_KEYWORDS.search(sql):
+            # Consumido como string: não desce nos filhos para não duplicar
+            # partes da concatenação/f-string.
+            found.append((getattr(node, "lineno", 1), sql))
+            return
+        for child in ast.iter_child_nodes(node):
+            walk(child)
+
+    walk(tree)
+    return sorted(found, key=lambda item: item[0])
+
+
 # ---------------------------------------------------------------------------
 # Análise do SQL
 # ---------------------------------------------------------------------------
@@ -336,8 +439,12 @@ def _analyze_heuristic(sql: str) -> set[tuple[str, str, str, str]]:
         kind = "SELECT"
 
     entries: set[tuple[str, str, str, str]] = set()
-    for keyword, schema, table in _TABLE_REF_RE.findall(sql):
-        keyword = keyword.upper()
+    for match in _TABLE_REF_RE.finditer(sql):
+        keyword = match.group(1).upper()
+        schema, table = match.group(2) or "", match.group(3)
+        if keyword == "FROM" and re.match(r"\s+import\b", sql[match.end() :], re.I):
+            # ``from datetime import datetime`` (Python, Ruby etc.) não é SQL.
+            continue
         if keyword in ("INTO", "UPDATE"):
             operation = "write"
         elif keyword == "FROM" and kind == "DELETE":
@@ -772,6 +879,7 @@ def handle(ctx, params):
 
     for index, path in enumerate(files, 1):
         rel = os.path.relpath(path, root).replace("\\", "/")
+        extension = os.path.splitext(path)[1].lower()
 
         text = read_text(path, profile.encoding)
         bytes_read += len(text)
@@ -784,12 +892,18 @@ def handle(ctx, params):
                 rel,
                 index_lines,
                 profile,
-                os.path.splitext(path)[1].lower(),
+                extension,
             )
         )
 
         if SQL_KEYWORDS.search(text):
-            for line, sql in _iter_sql(text, index_lines):
+            is_python = extension == ".py" or profile.languages.get(extension) == "python"
+            candidates = (
+                _iter_sql_python(text)
+                if is_python
+                else _iter_sql(text, index_lines)
+            )
+            for line, sql in candidates:
                 entries, confidence, statements = _analyze_sql(sql, profile.db_dialect)
                 symbol = _resolve_symbol(symbols, rel, line)
 
