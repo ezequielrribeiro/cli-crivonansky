@@ -75,6 +75,44 @@ def test_skeleton_markdown_has_tables_and_symbols(tmp_path):
     assert "## Como navegar" in text
 
 
+def test_skeleton_python_tables_ignore_imports_and_prose(tmp_path):
+    repo = tmp_path / "pyrepo"
+    repo.mkdir()
+    (repo / "api.py").write_text(
+        "from datetime import datetime\n"
+        "from crivonansky.factory import build_executor\n"
+        "from fastapi import FastAPI\n"
+        "\n"
+        'SQL = "SELECT * FROM usuarios"\n'
+        'DOC = "Update the docs before running"\n',
+        encoding="utf-8",
+    )
+
+    ctx = TaskContext(
+        config={"legacy": {"repo_path": str(repo), "stack": "python"}},
+        workspace=str(tmp_path / "ws"),
+        run_dir=str(tmp_path / "run"),
+    )
+
+    result = skeleton.handle(ctx, {})
+
+    assert result.success
+    data = json.loads(
+        (tmp_path / "ws" / "knowledge" / "skeleton" / "project.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert data["files_index"]["api.py"]["tables"] == ["usuarios"]
+    assert data["tables"] == {"usuarios": ["api.py"]}
+
+    map_text = (tmp_path / "ws" / "knowledge" / "skeleton" / "MAP.md").read_text(
+        encoding="utf-8"
+    )
+    assert "tab: usuarios" in map_text
+    assert "factory" not in map_text
+    assert "fastapi" not in map_text
+
+
 def test_skeleton_is_incremental(tmp_path):
     ctx = _context(tmp_path)
     skeleton.handle(ctx, {})

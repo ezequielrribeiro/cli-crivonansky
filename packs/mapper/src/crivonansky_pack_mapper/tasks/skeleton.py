@@ -53,7 +53,7 @@ INDEX_TOP_TABLES = 40
 MAP_PARTS_DIR = "map"
 LEVELS = ("index", "map", "dir", "part")
 # Versão do ``project.json``: invalida o cache incremental quando o parser muda.
-PROJECT_VERSION = 4
+PROJECT_VERSION = 5
 # Acima disso o arquivo não é parseado em busca de símbolos.
 MAX_PARSE_BYTES = 2 * 1024 * 1024
 
@@ -94,7 +94,18 @@ def project_path(ctx) -> str:
 # ---------------------------------------------------------------------------
 # Extração por arquivo
 # ---------------------------------------------------------------------------
-def _tables(text: str) -> list[str]:
+def _tables(text: str, *, python: bool = False, dialect: str = "mysql") -> list[str]:
+    """Tabelas citadas no arquivo.
+
+    Em Python o regex sobre o texto bruto confunde imports (``from pkg.mod
+    import x`` → ``FROM pkg.mod``); nesse caso a extração é a mesma do
+    ``db:links`` (AST + strings SQL).
+    """
+    if python:
+        from .links import python_tables
+
+        return python_tables(text, dialect)
+
     found = set()
     for match in TABLE_RE.finditer(text):
         name = match.group(1)
@@ -115,6 +126,9 @@ def _entry(path: str, repo: str, profile) -> dict:
     except OSError:
         text = ""
 
+    extension = os.path.splitext(path)[1].lower()
+    is_python = extension == ".py" or profile.languages.get(extension) == "python"
+
     return {
         "loc": text.count("\n") + (0 if text.endswith("\n") or not text else 1),
         "mtime": int(os.path.getmtime(path)),
@@ -124,7 +138,7 @@ def _entry(path: str, repo: str, profile) -> dict:
             if size <= MAX_PARSE_BYTES
             else []
         ),
-        "tables": _tables(text),
+        "tables": _tables(text, python=is_python, dialect=profile.db_dialect),
         "imports": _imports(text, path, profile),
     }
 

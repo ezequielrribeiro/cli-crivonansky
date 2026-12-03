@@ -125,8 +125,9 @@ Notes:
   `legacy.exclude`/`skeleton.exclude` and `skeleton.max_symbols` control the scan/output.
   PHP files with mixed HTML are masked before parsing, so symbols/SQL after `<script>`
   or HTML comments are not lost.
-- Python SQL extraction in `db:links` uses `ast`, so comments, triple-quoted
-  strings, prefixes and implicit concatenation are respected;
+- Python SQL extraction in `db:links` and `code:skeleton` (the `tables` field / `tab:`
+  in `MAP.md`) uses `ast`, so comments, triple-quoted strings, prefixes and implicit
+  concatenation are respected;
   `from datetime import datetime` is not read as `FROM datetime`, and text that only
   mentions a keyword (`update.php`) is discarded. Files that do not compile fall back
   to the textual extractor with comments masked.

@@ -553,6 +553,21 @@ def _analyze_sql(
     return _unmask_schema(entries, refs), confidence, statements
 
 
+def python_tables(text: str, dialect: str = "mysql") -> list[str]:
+    """Tabelas citadas em SQL de um arquivo Python (mesma extração do db:links).
+
+    O ``code:skeleton`` usa isto no lugar do regex sobre o texto bruto, que lia
+    ``from pacote.modulo import`` como ``FROM pacote.modulo``.
+    """
+    if not SQL_KEYWORDS.search(text):
+        return []
+    found: set[str] = set()
+    for _line, sql in _iter_sql_python(text):
+        entries, _confidence, _statements = _analyze_sql(sql, dialect)
+        found.update(table for table, *_rest in entries if _valid_table(table))
+    return sorted(found)
+
+
 # ---------------------------------------------------------------------------
 # FKs inferidas
 # ---------------------------------------------------------------------------
