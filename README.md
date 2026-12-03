@@ -398,6 +398,8 @@ crivonansky/
 │   ├── llm/               # /llm send
 │   ├── rag/               # /rag list|import|sync|search|serve|ask
 │   └── watcher/           # /watcher list|clip|folder|run
+├── .opencode/skills/      # skills do OpenCode versionadas no projeto
+│   └── crivonansky/       # protocolo do CLI/MCP (SKILL.md + scripts)
 ├── mcp_server.py          # shim do servidor MCP (comando do OpenCode)
 ├── api_server.py          # API REST (FastAPI)
 ├── runfile.py             # Tasks do usuário (opcional)
@@ -594,6 +596,26 @@ sondagem (o servidor fala o handshake clássico).
   `CRIVONANSKY_TIMEOUT`, `CRIVONANSKY_MAX_CHARS`, `CRIVONANSKY_ALLOW_WRITE`,
   `CRIVONANSKY_ALLOW_DESTRUCTIVE`, `CRIVONANSKY_MCP_DEBUG`.
 - Teste sem cliente: `python mcp_server.py --selftest`.
+
+### Skill do OpenCode (`crivonansky`)
+
+O repositório versiona a skill de protocolo em
+[`.opencode/skills/crivonansky/SKILL.md`](.opencode/skills/crivonansky/SKILL.md).
+Ela orienta o agente a descobrir a instalação em runtime (variáveis de ambiente,
+config do OpenCode e processo do MCP), verificar/iniciar o servidor, resolver e
+cadastrar o projeto no `/mapper`, respeitar a política
+`read`/`write`/`destructive`/`denied` e operar os packs por
+`crivonansky_commands`, `crivonansky_help`, `crivonansky_execute` e pelos
+atalhos `crivonansky_map_*`.
+
+O script
+[`scripts/discover.ps1`](.opencode/skills/crivonansky/scripts/discover.ps1)
+devolve em JSON a raiz, o Python, o `mcp_server.py`, o diretório de estado, a
+config e o status do MCP, sem caminho fixo.
+
+No OpenCode, use `@crivonansky` ou deixe a skill ser carregada automaticamente
+quando a tarefa envolver o CLI, os packs ou o MCP. A skill `mapper` continua
+sendo a referência para navegação de código.
 
 ---
 

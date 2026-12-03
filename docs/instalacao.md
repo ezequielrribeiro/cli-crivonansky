@@ -102,6 +102,19 @@ O `/mapper` precisa de `sqlglot`/`pyperclip` no **interpretador do CLI** (não s
 no venv do pack). O `setup.ps1` e `/mapper install` cuidam disso; `code:*`
 funciona mesmo sem `sqlglot`, e `db:*` avisa quando falta.
 
+### Skill do OpenCode (checkout)
+
+O checkout versiona a skill de protocolo em
+`.opencode/skills/crivonansky/SKILL.md` (com `scripts/discover.ps1`). Ela descobre
+a distribuição em runtime (variáveis de ambiente, config do OpenCode e processo
+do MCP), verifica/inicia o servidor, resolve e cadastra o projeto no `/mapper` e
+aplica a política de escrita do MCP. Use `@crivonansky` no OpenCode; a skill
+`mapper` continua responsável pela navegação de código.
+
+A distribuição portátil não inclui `.opencode/`; a skill é para quem trabalha no
+checkout do repositório. Para usar em outro projeto, copie a pasta para
+`~/.config/opencode/skills/` ou aponte `skills` na config do OpenCode.
+
 Instalar um pack offline a partir dos `.crivopack` da release:
 
 ```powershell

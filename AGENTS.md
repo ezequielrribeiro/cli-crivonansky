@@ -173,8 +173,13 @@ Notes:
 ### Integração MCP/portátil
 
 - **Este repositório é o projeto `cli-crivonansky`** em `.crivonansky.json`.
-  Ao navegar/alterar o código, use a skill `mapper` + MCP `crivonansky`
-  (`map_brief`/`map_verify` antes; `map_index` depois de editar).
+  Ao navegar/alterar o código, use as skills `crivonansky` (protocolo geral) e
+  `mapper` (navegação) + MCP `crivonansky` (`map_brief`/`map_verify` antes;
+  `map_index` depois de editar).
+- A skill de protocolo é versionada em `.opencode/skills/crivonansky/SKILL.md`
+  (com `scripts/discover.ps1`). Ela descobre raiz/Python/config em runtime — não
+  grave caminho de máquina no arquivo — e cobre início do MCP, cadastro de
+  projeto no mapper e política de escrita. Use `@crivonansky` no OpenCode.
 - `mcp_server.py` (raiz) insere `src/` no `sys.path` **e** exporta
   `PYTHONPATH`/`CRIVONANSKY_PACKS` no ambiente, para os subprocessos do CLI. O
   servidor sobe sem as deps base porque `packs/dispatch.py` importa `rich` sob
