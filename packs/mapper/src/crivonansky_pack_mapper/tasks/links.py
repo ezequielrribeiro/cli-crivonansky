@@ -42,6 +42,15 @@ MAX_SQL_CHARS = 32000
 
 STRING_RE = re.compile(r"""(['"])((?:\\.|(?!\1).)*)\1""", re.S)
 SQL_KEYWORDS = re.compile(r"\b(SELECT|INSERT\s+INTO|UPDATE|DELETE|REPLACE\s+INTO)\b", re.I)
+
+# Cláusula que indica estrutura de consulta. Junto com ``SQL_KEYWORDS`` separa
+# SQL de texto comum (``"update.php"``, ``"Update the docs"``), que o parser
+# aceitaria como ``UPDATE php``/``UPDATE the``.
+SQL_CLAUSE = re.compile(
+    r"\b(?:FROM|JOIN|INTO|SET|VALUES|WHERE|USING|GROUP\s+BY|ORDER\s+BY|LIMIT|UNION|RETURNING)\b",
+    re.I,
+)
+
 INCLUDE_RE = re.compile(
     r"\b(include|include_once|require|require_once)\b\s*\(?\s*([^;]+);",
     re.I,
@@ -332,6 +341,11 @@ def _python_string_text(node) -> str | None:
     return None
 
 
+def _python_looks_like_sql(text: str) -> bool:
+    """Exige palavra-chave **e** cláusula para evitar texto comum virar tabela."""
+    return bool(SQL_KEYWORDS.search(text) and SQL_CLAUSE.search(text))
+
+
 def _iter_sql_python(text: str):
     """Candidatos a SQL em um arquivo Python, a partir do AST.
 
@@ -346,7 +360,8 @@ def _iter_sql_python(text: str):
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
-        return _iter_sql(_mask_python_comments(text))
+        candidates = _iter_sql(_mask_python_comments(text))
+        return [(line, sql) for line, sql in candidates if _python_looks_like_sql(sql)]
 
     found: list[tuple[int, str]] = []
 
@@ -361,7 +376,10 @@ def _iter_sql_python(text: str):
             walk(child)
 
     walk(tree)
-    return sorted(found, key=lambda item: item[0])
+    return sorted(
+        ((line, sql) for line, sql in found if _python_looks_like_sql(sql)),
+        key=lambda item: item[0],
+    )
 
 
 # ---------------------------------------------------------------------------

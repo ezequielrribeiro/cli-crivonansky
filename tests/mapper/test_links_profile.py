@@ -198,6 +198,22 @@ def test_python_links_fallback_masks_comments_on_syntax_error(tmp_path):
     ]
 
 
+def test_python_links_ignore_text_that_only_mentions_sql_keywords(tmp_path):
+    ctx = _ctx(
+        tmp_path,
+        {"stack": "python"},
+        "app/util.py",
+        'FILES = ["update.php", "delete.php"]\n'
+        'DOC = "Update the docs before running"\n'
+        'SQL = "SELECT * FROM usuarios"\n',
+    )
+
+    result = links.handle(ctx, {})
+
+    assert result.success
+    assert [item["table"] for item in _read_links(tmp_path)] == ["usuarios"]
+
+
 def test_links_reports_unknown_stack(tmp_path):
     ctx = TaskContext(
         config={

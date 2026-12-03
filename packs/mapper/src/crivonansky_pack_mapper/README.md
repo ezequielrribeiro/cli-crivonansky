@@ -367,8 +367,9 @@ contém a linha (resolvido pelo esqueleto). Regras de resolução relevantes:
   contém.
 - **Python.** A extração usa o AST: comentários, strings triplas, prefixos (`r`/`b`/`f`),
   concatenação implícita e f-strings são respeitados, então `from datetime import
-  datetime` (ou um apóstrofo em `# don't`) não vira vínculo com tabela. Arquivos que não
-  compilam caem no extrator textual com os comentários mascarados.
+  datetime` (ou um apóstrofo em `# don't`) não vira vínculo com tabela. Candidatos que
+  só citam a palavra-chave (`update.php`, `Update the docs`) são descartados. Arquivos
+  que não compilam caem no extrator textual com os comentários mascarados.
 - **Esqueleto.** O `code:skeleton` usa a mesma regra: o `project.json` lista a tabela
   **sem** o qualificador.
 
