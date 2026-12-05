@@ -133,7 +133,7 @@ Opções: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload` 
 | `/web` | Páginas web em Markdown: `convert --site <url>` e `capture` (`start`, `capture`, `stop`) |
 | `/dev` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | Envia um prompt para um LLM via API do [CapoeiraHost](https://github.com/ezequielrribeiro/capoeira-host) (`send --prompt`) |
-| `/mapper` | Pack de **mapeamento** de código-fonte e banco (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`), ciclo de vida (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios (`run`, `tasks`, `runs`, `prompt`) |
+| `/mapper` | Pack de **mapeamento** de código-fonte e banco (`code:*` com recall/callers/blast/notes, `db:*`, `context:pack`, `knowledge:verify|evals`, `audit:*`, `graph:stats|viz`), ciclo de vida (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios (`run`, `tasks`, `runs`, `prompt`) |
 | `/rag` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` (`start`, `stop`, `status`) e `ask` |
 | `/watcher` | Observadores genéricos de clipboard e pasta: `list`, `clip` e `folder` (`start`, `stop`, `status`) e `run`; executa blocos `crivonansky` com a política do MCP |
 

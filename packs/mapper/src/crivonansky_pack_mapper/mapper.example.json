@@ -27,6 +27,18 @@
     "tasks": ["code:skeleton"],
     "log": "runs/hooks.log"
   },
+  "brief": {
+    "notes_max": 5
+  },
+  "notes": {
+    "path": "{{WORKSPACE}}/notes"
+  },
+  "refresh": {
+    "mode": "off"
+  },
+  "metrics": {
+    "enabled": false
+  },
   "policy": {
     "redact": {
       "enabled": true,

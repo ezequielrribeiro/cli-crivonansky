@@ -18,18 +18,62 @@ _CATALOG = {spec.name: spec for spec in all_tasks()}
 EXPECTED = {
     "audit:removal": ("write", ["target"], ["kind", "matcher", "write", "json"]),
     "audit:verify": ("read", [], ["ledger", "fail_on_leftovers", "json"]),
+    "code:blast": (
+        "read",
+        [],
+        ["base", "format", "depth", "json", "max_symbols"],
+    ),
     "code:brief": (
         "read",
         [],
-        ["path", "table", "symbol", "dir", "changed", "mode", "budget", "max_paths", "max_tables", "json"],
+        [
+            "path",
+            "table",
+            "symbol",
+            "dir",
+            "changed",
+            "query",
+            "mode",
+            "budget",
+            "max_paths",
+            "max_tables",
+            "json",
+            "refresh",
+            "no_refresh",
+        ],
     ),
+    "code:callers": ("read", ["name"], ["depth", "max_symbols", "json"]),
+    "code:notes": ("read", [], ["touches", "json"]),
     "code:outline": ("read", ["file"], []),
     "code:read": ("read", ["file"], ["start", "end", "max_lines"]),
-    "code:search": ("read", ["pattern"], ["path", "glob", "max_results", "scope"]),
+    "code:recall": ("read", ["query"], ["limit", "path", "json", "min_score"]),
+    "code:search": (
+        "read",
+        ["pattern"],
+        [
+            "path",
+            "glob",
+            "max_results",
+            "scope",
+            "group",
+            "rank",
+            "refresh",
+            "no_refresh",
+        ],
+    ),
     "code:skeleton": (
         "read",
         [],
-        ["full", "level", "path", "exclude", "split_map", "map_part_chars", "part"],
+        [
+            "full",
+            "level",
+            "path",
+            "exclude",
+            "split_map",
+            "map_part_chars",
+            "part",
+            "check",
+        ],
     ),
     "code:symbol": ("read", ["name"], ["kind", "max_results"]),
     "context:pack": ("read", ["files"], ["ranges", "budget"]),
@@ -39,7 +83,22 @@ EXPECTED = {
     "db:snapshot": ("read", [], ["source"]),
     "env:check": ("read", [], []),
     "graph:stats": ("read", [], ["json"]),
-    "knowledge:verify": ("read", [], ["deep", "fail_on_dirty", "json"]),
+    "graph:viz": ("write", ["export"], ["title"]),
+    "knowledge:evals": (
+        "read",
+        [],
+        [
+            "budget",
+            "max_paths",
+            "blast",
+            "depth",
+            "json",
+            "write",
+            "min_recall",
+            "fail_on_regression",
+        ],
+    ),
+    "knowledge:verify": ("read", [], ["deep", "fail_on_dirty", "json", "path"]),
     "prompt": ("read", [], []),
 }
 
@@ -47,7 +106,7 @@ OWNER = {name: ("core" if name in ("env:check", "prompt") else "mapper") for nam
 
 # Hash de EXPECTED (nome -> [intent, required, optional]). Qualquer mudança de
 # assinatura exige atualizar este valor de forma explícita.
-CONTRACT_SHA256 = "bf65e7ef26029676e2fc4119c22f7e40f701467db2e80d547082aec4960cbdc4"
+CONTRACT_SHA256 = "b6ec04d7ccc8cf9c1c3e24e791458bd53190f945027594be691ace789882316a"
 
 
 def _catalog():
@@ -55,7 +114,7 @@ def _catalog():
 
 
 def test_inventory_count():
-    assert len(_catalog()) == 17
+    assert len(_catalog()) == 23
 
 
 def test_inventory_matches_frozen_names():
@@ -79,7 +138,7 @@ def test_owner_map_covers_every_task():
 
 
 def test_target_pack_distribution():
-    assert Counter(packs.owner_map().values()) == {"mapper": 15, "core": 2}
+    assert Counter(packs.owner_map().values()) == {"mapper": 21, "core": 2}
 
 
 def test_manifest_owner_map_matches_frozen_owner():

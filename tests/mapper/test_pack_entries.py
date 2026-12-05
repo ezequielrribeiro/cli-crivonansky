@@ -3,7 +3,7 @@
 - não existe comando solto em ``commands/mapper*.py``;
 - só ``/mapper`` é descoberto e o manifesto é ``MapperPackManifest``;
 - subcomandos de execução/patch/watch/estado/cli/limpeza não existem;
-- ``run`` é ``passthrough``; o mapa de donos cobre 15 tarefas + 2 de core.
+- ``run`` é ``passthrough``; o mapa de donos cobre 21 tarefas + 2 de core.
 """
 
 import os
@@ -85,7 +85,7 @@ def test_owner_map_covers_every_mapping_task():
     expected = set(packs.mapper_manifest().TASKS) | set(packs.CORE_TASKS)
 
     assert set(owner) == expected
-    assert len(owner) == 17
+    assert len(owner) == 23
 
 
 def test_load_pack_uses_the_manifest_loader():

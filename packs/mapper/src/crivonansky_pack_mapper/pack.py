@@ -20,31 +20,42 @@ TASKS = (
     "code:outline",
     "code:symbol",
     "code:brief",
+    "code:recall",
+    "code:callers",
+    "code:blast",
+    "code:notes",
     "db:snapshot",
     "db:schema",
     "db:query",
     "db:links",
     "context:pack",
     "knowledge:verify",
+    "knowledge:evals",
     "audit:removal",
     "audit:verify",
     "graph:stats",
+    "graph:viz",
 )
 
 
 def _load_tasks() -> None:
     from crivonansky_pack_mapper.tasks import (  # noqa: F401
         audit,
+        blast,
         brief,
         db,
         env,
+        evals,
         file,
         graph,
         jit,
         knowledge,
         links,
+        notes,
         prompt,
+        recall,
         skeleton,
+        viz,
     )
 
 

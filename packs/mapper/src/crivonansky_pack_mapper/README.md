@@ -80,7 +80,7 @@ commands/
 O único comando é descoberto por `core.packs.registry.discover()`: o
 `commands/packs/mapper/pack.py` expõe um `MapperPackManifest` (subclasse de
 `PackManifest`) com `NAME`, `TASKS` e `LOAD_TASKS`. O `run` usa
-`SubCommand(passthrough=True)` porque o catálogo de 17 tarefas é dinâmico; lifecycle,
+`SubCommand(passthrough=True)` porque o catálogo de 23 tarefas é dinâmico; lifecycle,
 `ask`, `tasks` e `prompt` têm schema tipado.
 
 O `install.ps1` cria o venv do plugin, instala `requirements.txt`, instala
@@ -292,11 +292,17 @@ workspace/knowledge/
 | `code:outline` | read | Imports + assinaturas de um arquivo |
 | `code:symbol` | read | Definições e chamadas de um símbolo |
 | `code:brief` | read | Pacote limitado para path/tabela/símbolo/dir, com impacto, budget e omissões |
+| `code:recall` | read | Resolve pergunta em linguagem natural para uma âncora (determinístico) |
+| `code:callers` | read | Quem chama um símbolo (BFS `in` sob demanda, heurístico) |
+| `code:blast` | read | Blast radius de um diff git (arquivos, símbolos, chamadores, tabelas) |
+| `code:notes` | read | Lista/casa notas Markdown de decisão por `touches` |
 | `context:pack` | read | Empacota arquivos em Markdown |
-| `knowledge:verify` | read | Frescor do mapa/vínculos vs. commit e fontes (`deep`, `fail_on_dirty`, `json`) |
+| `knowledge:verify` | read | Frescor do mapa/vínculos vs. commit e fontes (`path`, `deep`, `fail_on_dirty`, `json`) |
+| `knowledge:evals` | read | Evals do brief/blast com gate de regressão (`recall@5`) |
 | `audit:removal` | write | Cria ledger de completude para remoção/migração |
 | `audit:verify` | read | Reexecuta o ledger e falha se sobrarem referências ativas |
 | `graph:stats` | read | Contagens do store SQLite (arquivos, símbolos, operações, FKs) |
+| `graph:viz` | write | Exporta um `index.html` estático (Contexto/Código/Outline) |
 | `db:snapshot` | read | Schema do banco (live MySQL/Postgres ou dump do dialeto do perfil) |
 | `db:schema` | read | Markdown de uma tabela |
 | `db:query` | read | SELECT/SHOW/DESCRIBE/EXPLAIN |
@@ -434,6 +440,72 @@ de maior prioridade (escritas antes de leituras). As demais ocorrências ficam e
 e o render resume na própria linha, até `ALSO_MAX` (10) trechos; o excedente vira
 `also_omitted`.
 
+### Recall (`code:recall`)
+
+```text
+code:recall --query "onde o aluguel é devolvido?" --limit 5
+code:brief --query "onde o aluguel é devolvido?"   # atalho para o recall + brief
+```
+
+O ranking é determinístico: identificador exato > prefixo > substring; segmento de
+path > path completo; símbolo/tabela exato > parcial; empate por in-degree e tamanho.
+A saída `mapper.recall.v1` traz `matched`, `candidates` (com `score`, `reason` e `next`)
+e `best`. Mapa ausente devolve `hint` para rodar `code:skeleton`, nunca uma âncora
+inventada. Âncora explícita no `code:brief` sempre vence `--query`.
+
+### Callers e blast (`code:callers`, `code:blast`)
+
+```text
+code:callers --name salvar_veiculo --depth 2
+code:blast --base origin/main --format markdown --depth 2
+```
+
+Não há arestas persistidas: `code:callers` usa o ripgrep e resolve o símbolo que contém
+cada referência pelas faixas do `graph.sqlite`; o resultado declara
+`confidence: heuristic`. `code:blast` roda `git diff -U0 <base>...HEAD`, cruza as faixas
+com símbolos, chama `code:callers(in)` e soma tabelas/áreas afetadas. Fora de um
+repositório git, o erro é limpo.
+
+### Frescor por arquivo e refresh
+
+```text
+knowledge:verify --path codigo-fonte/aluguel/devolver.php
+code:skeleton --check                 # CI: falha se o mapa divergiu
+code:brief --path ... --refresh       # reindexa só o que mudou, opt-in
+```
+
+`code:brief` marca `[stale]` no span quando size/mtime do arquivo mudou desde o mapa.
+O refresh é opt-in (`--refresh`, `refresh.mode=stat|hash`); `--no-refresh` e
+`MAPPER_NO_REFRESH=1` desligam.
+
+### Notas de decisão
+
+Notas são arquivos `.md` em `notes.path` (padrão `<workspace>/notes`, fora de
+`knowledge/`) com frontmatter simples:
+
+```yaml
+---
+title: Manter retry em 4
+touches: [codigo-fonte/aluguel/devolver.php, tb_alugueis, salvar_veiculo]
+---
+```
+
+O `code:brief` faz scan linear e inclui até `brief.notes_max` notas cujo `touches` casa
+com a âncora. `code:notes` lista e filtra por `--touches`. Não há escrita, tabela nova
+nem FTS.
+
+### Evals e viewer
+
+```text
+knowledge:evals                       # recall@5 + gold de blast
+knowledge:evals --json --write        # grava em runs/evals/
+graph:viz --export site/              # index.html offline (Contexto/Código/Outline)
+```
+
+`knowledge:evals` usa `evals.GOLD` (fixture) ou `evals.gold`/`evals.blast` na config e
+falha em regressão de `recall@5` (`--fail-on-regression`). Métricas são opt-in
+(`metrics.enabled=false`) e vão para `runs/metrics/` já redigidas.
+
 ## Auditoria de remoção
 
 ```text
@@ -511,6 +583,10 @@ Campos relevantes:
 | `skeleton.map_split` / `map_part_chars` | `code:skeleton` | Mapa completo em `map/part-NNN.md` + índice |
 | `graph.path` / `graph.parser_version` | `code:skeleton`, `db:links` | Store SQLite e versão do parser |
 | `brief.default_budget` / `max_budget` / `max_paths` / `max_tables` | `code:brief` | Orçamento em tokens e caps do pacote |
+| `brief.notes_max` / `notes.path` | `code:brief`, `code:notes` | Notas de decisão (fora de `knowledge/`) |
+| `refresh.mode` | `code:brief`, `code:search` | `off` (padrão), `stat` ou `hash`; refresh opt-in |
+| `metrics.enabled` | `code:brief`, `code:recall`, `code:blast` | Métricas opt-in em `runs/metrics/` |
+| `evals.gold` / `evals.blast` | `knowledge:evals` | Gold próprio por projeto |
 | `audit.ledgers_path` | `audit:removal` | Pasta dos ledgers |
 | `output.ask_context` / `ask_budget` / `token_chars` | `ask` | Contextos padrão (`map,db`), orçamento e caracteres por token |
 | `policy.redact.*` | `ask`, `context:pack`, MCP | `enabled`, `patterns`, `columns`, `secrets`, `apply_to`, `keep_raw_log` |

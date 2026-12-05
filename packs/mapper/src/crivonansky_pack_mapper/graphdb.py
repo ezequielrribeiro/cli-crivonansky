@@ -325,3 +325,104 @@ def files_by_surface(ctx, surface: str) -> list[dict]:
         return [dict(row) for row in rows]
     finally:
         conn.close()
+
+
+def symbol_at(ctx, file_path: str, line: int) -> dict | None:
+    """Símbolo que contém ``line`` no arquivo (o menor intervalo vence)."""
+    path = _norm(file_path)
+    line = int(line or 0)
+    if not path or line <= 0:
+        return None
+    conn = connect(ctx)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM symbols WHERE file_path=? AND line_start<=? AND "
+            "COALESCE(line_end, line_start)>=? ORDER BY "
+            "(COALESCE(line_end, line_start)-line_start), name LIMIT 1",
+            (path, line, line),
+        ).fetchall()
+        return dict(rows[0]) if rows else None
+    finally:
+        conn.close()
+
+
+def symbols_intersecting(ctx, file_path: str, ranges: list[tuple[int, int]]) -> list[dict]:
+    """Símbolos do arquivo cujo intervalo cruza alguma faixa de linhas."""
+    path = _norm(file_path)
+    if not path or not ranges:
+        return []
+    conn = connect(ctx)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM symbols WHERE file_path=? ORDER BY line_start", (path,)
+        ).fetchall()
+        found = []
+        for row in rows:
+            start = int(row["line_start"] or 1)
+            end = int(row["line_end"] or start)
+            for first, last in ranges:
+                if start <= last and end >= first:
+                    found.append(dict(row))
+                    break
+        return found
+    finally:
+        conn.close()
+
+
+def inbound_by_file(ctx) -> dict[str, int]:
+    """Quantos imports/includes apontam para cada arquivo (por basename)."""
+    conn = connect(ctx)
+    try:
+        paths = [row["path"] for row in conn.execute("SELECT path FROM files")]
+        by_name: dict[str, list[str]] = {}
+        for path in paths:
+            by_name.setdefault(os.path.basename(path).lower(), []).append(path)
+
+        counts: dict[str, int] = {}
+        seen: set[tuple[str, str]] = set()
+        for table, column in (("imports", "target_path"), ("includes", "target_path")):
+            for row in conn.execute(f"SELECT file_path, {column} AS target FROM {table}"):
+                target = _norm(row["target"] or "")
+                if not target:
+                    continue
+                base = target.replace("\\", "/").rsplit("/", 1)[-1].lower()
+                for candidate in by_name.get(base, []):
+                    if candidate == row["file_path"]:
+                        continue
+                    key = (candidate, row["file_path"])
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    counts[candidate] = counts.get(candidate, 0) + 1
+        return counts
+    finally:
+        conn.close()
+
+
+def tables_for_files(ctx, files: list[str]) -> dict[str, dict]:
+    """Resumo das tabelas tocadas por um conjunto de arquivos."""
+    paths = sorted({_norm(item) for item in files if item})
+    if not paths:
+        return {}
+    conn = connect(ctx)
+    try:
+        marks = ",".join("?" * len(paths))
+        rows = conn.execute(
+            f"SELECT * FROM table_ops WHERE file_path IN ({marks})", tuple(paths)
+        ).fetchall()
+        result: dict[str, dict] = {}
+        for row in rows:
+            name = row["table_name"]
+            item = result.setdefault(
+                name, {"name": name, "writes": 0, "reads": 0, "files": set()}
+            )
+            if row["access"] == "write":
+                item["writes"] += 1
+            else:
+                item["reads"] += 1
+            item["files"].add(row["file_path"])
+        for item in result.values():
+            item["files"] = sorted(item["files"])
+        return result
+    finally:
+        conn.close()

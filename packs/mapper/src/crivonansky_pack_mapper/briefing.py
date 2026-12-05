@@ -6,7 +6,7 @@ import re
 import subprocess
 from datetime import datetime
 
-from . import graphdb, manifest
+from . import graphdb, manifest, notes as notes_mod
 from crivonansky_pack_mapper.core import redact
 from crivonansky_pack_mapper.core.util import as_bool, as_int, legacy_repo
 
@@ -22,6 +22,7 @@ def _settings(ctx):
         ),
         "max_paths": as_int(cfg.get("max_paths"), 15),
         "max_tables": as_int(cfg.get("max_tables"), 10),
+        "notes_max": max(0, min(as_int(cfg.get("notes_max"), 5), 20)),
     }
 
 
@@ -74,6 +75,49 @@ def _anchor(conn, ctx, params):
             rows.extend(_rows(conn, "SELECT * FROM files WHERE path=?", (path,)))
         return {"type": "changed", "value": f"{len(paths)} arquivo(s)", "resolved": paths}, rows
     return None, []
+
+
+def _has_anchor(params) -> bool:
+    return any(params.get(key) for key in ("path", "table", "symbol", "dir")) or as_bool(
+        params.get("changed")
+    )
+
+
+def _resolve_query(ctx, params) -> tuple[dict, dict | None]:
+    """``--query`` vira âncora via ``code:recall``; âncora explícita sempre vence."""
+    query = str(params.get("query") or "").strip()
+    if not query or _has_anchor(params):
+        return params, None
+    from .tasks import recall
+
+    item = recall.best_anchor(ctx, query)
+    if item is None:
+        return params, {
+            "error": f"nenhuma âncora encontrada para a pergunta: {query!r}",
+            "hint": "rode `code:recall --query ...` ou informe `path`, `table`, `symbol` ou `dir`",
+        }
+    resolved = dict(params)
+    resolved.update(recall.anchor_params(item))
+    return resolved, None
+
+
+def _stale_paths(ctx) -> dict[str, str]:
+    """Arquivos do manifesto que mudaram desde o mapa (size/mtime)."""
+    changes = manifest.file_changes(ctx)
+    return {
+        path.lower(): item.get("reason") or "mudou"
+        for path, item in changes.items()
+        if item.get("status") == "stale"
+    }
+
+
+def _mark_stale(read_first: list[dict], stale: dict[str, str]) -> None:
+    for item in read_first:
+        key = str(item.get("path") or "").replace("\\", "/").lower()
+        reason = stale.get(key)
+        if reason:
+            item["stale"] = True
+            item["stale_reason"] = reason
 
 
 def _file_entry(row, reason, score):
@@ -258,9 +302,10 @@ def _render(packet: dict) -> str:
     ]
     if packet["read_first"]:
         for item in packet["read_first"]:
+            stale = " [stale]" if item.get("stale") else ""
             lines.append(
                 f"- `{item['path']}:{item['line_start']}-{item['line_end']}` — "
-                f"{item['reason']}{_also_text(item)}"
+                f"{item['reason']}{_also_text(item)}{stale}"
             )
     else:
         lines.append("- (nada resolvido; rode `code:skeleton`/`db:links`)")
@@ -273,6 +318,12 @@ def _render(packet: dict) -> str:
             )
     else:
         lines.append("- (nenhuma tabela relacionada)")
+    if packet.get("notes"):
+        lines += ["", "## Notas", ""]
+        for note in packet["notes"]:
+            lines.append(
+                f"- `{note['path']}` — {note['title']} ({note['reason']})"
+            )
     if packet["validation"]:
         lines += ["", "## Validação", ""]
         lines += [f"- pipeline `{name}`" for name in packet["validation"]]
@@ -288,6 +339,9 @@ def _render(packet: dict) -> str:
 
 
 def build(ctx, params) -> dict:
+    params, query_error = _resolve_query(ctx, params)
+    if query_error:
+        return query_error
     settings = _settings(ctx)
     budget = min(
         max(as_int(params.get("budget"), settings["budget"]), 500),
@@ -323,6 +377,19 @@ def build(ctx, params) -> dict:
     if fresh["status"] != "fresh":
         findings.append(f"frescor {fresh['status']}: {'; '.join(fresh.get('reasons') or [])}")
 
+    _mark_stale(read_first, _stale_paths(ctx))
+    note_hits = []
+    if settings["notes_max"]:
+        try:
+            note_hits = notes_mod.match(
+                ctx,
+                anchor,
+                paths=[item["path"] for item in read_first],
+                limit=settings["notes_max"],
+            )
+        except Exception as exc:  # noqa: BLE001 - notas são complementares
+            findings.append(f"notas indisponíveis: {exc}")
+
     omissions = []
     if omitted_paths:
         omissions.append({
@@ -346,6 +413,7 @@ def build(ctx, params) -> dict:
         "budget": {"requested": budget, "estimated": 0, "truncated": False},
         "read_first": read_first,
         "impact": {"tables": tables, "counts": counts},
+        "notes": note_hits,
         "validation": validation,
         "findings": findings,
         "omissions": omissions,
@@ -355,22 +423,37 @@ def build(ctx, params) -> dict:
         },
     }
 
-    # Ajusta o pacote ao orçamento, descartando os itens de menor prioridade.
-    while read_first:
+    # Ajusta o pacote ao orçamento, descartando os itens de menor prioridade
+    # (primeiro arquivos, depois notas).
+    while True:
         packet["budget"]["estimated"] = _tokens(
             redact_packet(packet, ctx), settings["chars_per_token"]
         )
         if packet["budget"]["estimated"] <= budget:
             break
-        read_first.pop()
-        packet["budget"]["truncated"] = True
-        packet["omissions"].append(
-            {
-                "section": "read_first",
-                "count": 1,
-                "next_command": f"code:brief --{anchor['type']} {anchor['value']} --budget {budget * 2}",
-            }
-        )
+        if read_first:
+            read_first.pop()
+            packet["budget"]["truncated"] = True
+            packet["omissions"].append(
+                {
+                    "section": "read_first",
+                    "count": 1,
+                    "next_command": f"code:brief --{anchor['type']} {anchor['value']} --budget {budget * 2}",
+                }
+            )
+            continue
+        if packet.get("notes"):
+            packet["notes"].pop()
+            packet["budget"]["truncated"] = True
+            packet["omissions"].append(
+                {
+                    "section": "notes",
+                    "count": 1,
+                    "next_command": "aumente `--budget` ou reduza `brief.notes_max`",
+                }
+            )
+            continue
+        break
     packet["budget"]["estimated"] = _tokens(redact_packet(packet, ctx), settings["chars_per_token"])
     return packet
 

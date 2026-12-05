@@ -39,7 +39,7 @@
 | `/web` | `packs/web/src/crivonansky_pack_web/pack.py` | Páginas web em Markdown: `convert --site <url>` e `capture start\|capture\|stop`. Handlers em `handlers/` |
 | `/dev` | `packs/dev/src/crivonansky_pack_dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e ciclo de vida de pack (`plugin` gera o pacote, `pack` gera o `.crivopack`, `venv` prepara o runtime isolado) |
 | `/llm` | `packs/llm/src/crivonansky_pack_llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
-| `/mapper` | `packs/mapper/src/crivonansky_pack_mapper/pack.py` | Pack único de **mapeamento** (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `crivonansky_pack_mapper/{,core/}` |
+| `/mapper` | `packs/mapper/src/crivonansky_pack_mapper/pack.py` | Pack único de **mapeamento** (`code:*` com recall/callers/blast/notes, `db:*`, `context:pack`, `knowledge:verify|evals`, `audit:*`, `graph:stats|viz`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `crivonansky_pack_mapper/{,core/}` |
 | `/rag` | `packs/rag/src/crivonansky_pack_rag/pack.py` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` e `ask`. Biblioteca em `crivonansky_pack_rag/core/` |
 | `/watcher` | `packs/watcher/src/crivonansky_pack_watcher/pack.py` | Observadores genéricos: `list`, `clip` (`start\|stop\|status`), `folder` (`start\|stop\|status`) e `run`. Executa blocos `crivonansky` com a política global do MCP. Biblioteca em `crivonansky_pack_watcher/core/` |
 
@@ -79,8 +79,11 @@ Code navigation is **JIT** (`code:search`/`read`/`outline`/`symbol` over a light
 | `crivonansky_pack_mapper/astsym.py` | Símbolos (ast-grep + fallback regex/chaves) para o esqueleto e o `db:links` |
 | `src/crivonansky/security/redact.py` | Sanitização de saída (LGPD/segredos); `crivonansky_pack_mapper/core/redact.py` é só um reexport de compatibilidade |
 | `crivonansky_pack_mapper/asking.py` | Montagem do `ask`: mapa e orçamento de tokens |
-| `crivonansky_pack_mapper/tasks/` | Catálogo do pack de mapeamento (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`, `env:check`, `prompt`) |
-| `crivonansky_pack_mapper/manifest.py` | Manifesto de frescor (`knowledge/manifest.json`) e `knowledge:verify` |
+| `crivonansky_pack_mapper/tasks/` | Catálogo do pack de mapeamento (`code:*`, `db:*`, `context:pack`, `knowledge:verify|evals`, `audit:*`, `graph:stats|viz`, `env:check`, `prompt`) |
+| `crivonansky_pack_mapper/manifest.py` | Manifesto de frescor (`knowledge/manifest.json`), `knowledge:verify` e status por arquivo |
+| `crivonansky_pack_mapper/notes.py` | Notas Markdown (`notes.path`, frontmatter `touches`) consumidas pelo brief |
+| `crivonansky_pack_mapper/metrics.py` | Métricas opt-in (`metrics.enabled`) em `runs/metrics/`, com redact |
+| `crivonansky_pack_mapper/refresh.py` | Refresh opt-in (`--refresh`, `refresh.mode=stat|hash`) |
 | `crivonansky_pack_mapper/graphdb.py` | Store SQLite (`graph.sqlite`), cache incremental e consultas de impacto |
 | `crivonansky_pack_mapper/briefing.py` | Montagem do `code:brief` (âncora, impacto, budget, omissões) |
 | `crivonansky_pack_mapper/audit.py` | Ledger de remoção/migração e verificação fail-closed |
