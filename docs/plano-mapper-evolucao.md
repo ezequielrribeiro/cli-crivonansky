@@ -64,6 +64,9 @@ Base de código consultada (via MCP `crivonansky_map_*`):
 - `briefing.py:14-76` — settings do brief, `_anchor`, frescor;
 - `tasks/brief.py:12-67` — contrato do `code:brief`;
 - `tasks/jit.py:572-614` — registro de `code:search/read/outline/symbol`;
+- `tasks/jit.py:481-528` — `code:symbol` já resolve referências via ripgrep;
+- `manifest.py:78-94` — `inputs_from_index` já tem hash/size/mtime por arquivo;
+- `evals.py:115-183` — `recall_at_5`, baseline e gravação em `runs/evals/`;
 - `astsym.py:1-100` — extração de símbolos (ast-grep + fallback regex);
 - `evals.py:10-54` — 5 casos-ouro;
 - `pack.py:16-57` — `TASKS` e `LOAD_TASKS`;
@@ -74,12 +77,14 @@ Base de código consultada (via MCP `crivonansky_map_*`):
 ## 4. Não-objetivos
 
 - Vetorizar código-fonte ou trocar a navegação JIT por embeddings.
-- Criar servidor/daemon obrigatório (auto-refresh pode ser stat local, sem processo extra).
+- Criar servidor/daemon obrigatório; o frescor é local e o refresh é opt-in (F3b).
 - Substituir `/rag` (docs) ou `/llm` (geração) — apenas **consumir** quando o usuário pedir.
 - Reescrever o parser em tree-sitter (pode ser avaliado depois para linguagens específicas).
 - Time server / workspace compartilhado (o Trail-Code tem como “soon”; aqui fica fora).
 - Construir um subsistema de learnings na v1 (schema/FTS/lifecycle/`code:check`);
   a F4 é convenção mínima, opcional e sem escrita.
+- Persistir grafo de chamadas ou análise AST cross-file na v1; a F2 é sob demanda.
+- Auto-refresh implícito em toda query; o refresh é opt-in (F3b).
 - Auto-update/telemetria.
 
 ---
@@ -93,7 +98,7 @@ Base de código consultada (via MCP `crivonansky_map_*`):
                                        ▼
   âncora ─────────────► code:brief  ───────────────────────────────┐
                        │  frescor (manifest + files.hash/mtime)     │
-                       │  impacto (table_ops / symbols / call_edges)│
+                       │  impacto (table_ops / symbols + refs)      │
                        │  notas Markdown (scan no brief)  (novo)    │
                        └─────────────────────────────────────────────┘
                                        ▲
@@ -101,7 +106,7 @@ Base de código consultada (via MCP `crivonansky_map_*`):
                        │  files, symbols, imports, tables,         │
                        │  table_ops, fk_inferred, includes,        │
                        │  index_cache                              │
-                       │  + call_edges (novo)                      │
+                       │  (chamadas calculadas sob demanda)         │
                        │  (notas Markdown ficam fora do graph)      │
                        └─────────────────────────────────────────────┘
                                        ▲
@@ -115,26 +120,31 @@ notas ficam em `notes.path` (fora de `knowledge/`).
 
 ## 6. Fases
 
-### F0 — Baseline, métricas e evals
+### F0 — Baseline e evals (reuso)
 
-**Problema.** Hoje só existem 5 evals de tabela; não há número de “tool calls/tokens por
-tarefa” para provar ganho.
+**Problema.** Já existe avaliação (`evals.py` com `recall_at_5`, `first_correct_at_1` e
+baseline; `scripts/eval_brief.py` já executa), mas o gold cobre só 5 âncoras de tabela e
+não há gold de diff para blast.
 
 **Proposta.**
+- **Reutilizar `evals.py`** (`evaluate`/`run`/`describe`), sem framework novo.
 - Ampliar `evals.GOLD` para ≥ 20 casos, cobrindo `table`, `symbol`, `path`, `dir` e
-  `changed`, com `expected` de arquivos e (quando possível) linhas.
-- Criar `mapper.metrics.v1`: por execução, registrar tarefa, duração, tokens estimados,
-  nº de itens, `hit/miss`, e gravar em `<run_dir>/metrics.jsonl`.
-- Novo comando `mapper evals [--json] [--budget N]` para rodar os casos-ouro e reportar
-  `precision@k`/`recall@k`.
-- Documentar baseline no topo deste plano após a primeira execução.
+  `changed`.
+- Criar um **gold de blast separado** (poucos casos): base commit + arquivos-irmãos
+  esperados. Não misturar no `GOLD` existente.
+- Expor como tarefa `knowledge:evals` (`read`), chamando `evals.run`/`describe` — sem
+  subcomando novo em `pack.py`.
+- Métricas **opt-in** (`metrics.enabled=false` por padrão): só para
+  `code:brief`/`code:recall`/`code:blast`, em `runs/metrics/`, passando por `redact`.
+- Alinhar a métrica a `recall@5` (já medida), não `recall@3`.
 
-**Arquivos.** `evals.py`, `core/catalog.py` (registro), `tasks/env.py` ou novo
-`tasks/evals.py`, `manifest.py`, `tests/mapper/test_evals.py`, `tests/mapper/test_metrics.py`.
+**Arquivos.** `evals.py` (GOLD + gold de blast), novo `tasks/evals.py`,
+`core/config.py` (`metrics.enabled`), `tests/mapper/test_evals.py`.
 
 **Aceite.**
-- `mapper evals` roda em CI e falha se `recall@5` cair abaixo do baseline.
-- `metrics.jsonl` é gravado sem vazar PII (passa por `redact`).
+- `knowledge:evals` roda em CI e falha se `recall@5` cair abaixo do baseline.
+- O gold de blast tem base + arquivos esperados e roda no mesmo comando.
+- Métricas são opt-in e não vazam PII.
 - Baseline registrado (números no plano).
 
 **Riscos.** Custo de montar gold de projeto real; mitigar começando pela fixture e
@@ -149,23 +159,23 @@ resolve isso com `trail ask`.
 
 **Proposta.**
 - Nova tarefa `code:recall` (`intent=read`), `required=["query"]`,
-  `optional=["limit","scope","json","min_score"]`.
-- Ranking determinístico (sem embedding):
-  1. tokenizar a query (lowercase, stem leve, stopwords PT/EN);
-  2. pontuar `symbols.name`, `symbols.kind`, `files.path`, `files.surface`,
-     `table_ops.table_name` e `tables.name`;
-  3. bônus por match exato de identificador (`snake_case`/`camelCase`);
-  4. bônus por in-degree (F2) quando existir;
-  5. opcional: complementar com `/rag search` se disponível e `--rag <fonte>`.
-- Saída `mapper.recall.v1`: `hit` (`STRONG|WEAK|MISS`), `candidates[]`
-  (`anchor`, `score`, `reason`, `next`), e `fallback` com comando sugerido
-  (`code:brief --path …`).
-- `code:brief` ganha `--query` como atalho: resolve via `code:recall` e segue para o brief
-  (mantendo as âncoras explícitas).
+  `optional=["limit","path","json","min_score"]`. **Sem `scope`**: `code:search` hoje só
+  aceita `scope=repo` (`jit.py:188-194`); para restringir, usar `path`, que já existe.
+- Ranking determinístico e transparente (sem embedding, sem stemming/stopwords):
+  1. identificador exato > prefixo > substring (`symbols.name`);
+  2. segmento de path > path completo (`files.path`);
+  3. símbolo/tabela exato > parcial (`table_ops.table_name`, `tables.name`);
+  4. desempate por in-degree (F2) ou tamanho do arquivo.
+- Saída `mapper.recall.v1`: `matched` (bool), `candidates[]`
+  (`anchor`, `score`, `reason`, `next`) e `best`; se o mapa não existir, `hint` com
+  “rode `code:skeleton`” (mapa ausente ≠ sem match).
+- `code:brief` ganha `--query` como conveniência: resolve via `code:recall` e segue para
+  o brief; âncora explícita sempre vence.
+- `/rag` só como opt-in (`--rag <fonte>`), nunca no caminho padrão.
 
 **Contrato CLI/MCP.**
 ```text
-/mapper run code:recall --query "onde o aluguel é devolvido?" [--limit 5] [--json]
+/mapper run code:recall --query "onde o aluguel é devolvido?" [--limit 5] [--path ...] [--json]
 ```
 Atalho MCP `map_recall` em `mcp.shortcuts` (config, sem código novo).
 
@@ -174,95 +184,91 @@ Atalho MCP `map_recall` em `mcp.shortcuts` (config, sem código novo).
 `README.md`/`AGENTS.md`; `tests/mapper/test_recall.py`.
 
 **Aceite.**
-- Em ≥ 80% dos casos-ouro, a âncora correta aparece no top-3.
-- Quando não há match, devolve `MISS` explícito (nunca âncora inventada).
+- Em ≥ 80% dos casos-ouro, a âncora correta aparece no top-5 (alinhado ao `evals`).
+- Quando não há match, devolve `matched=false` (nunca âncora inventada).
+- Mapa ausente devolve hint explícito, não `miss`.
 - `code:brief --query` encadeia sem regressão nos testes atuais.
 
 **Riscos.** Falsos positivos por nomes genéricos (`get`, `save`); mitigar com
-`min_score`, penalização de símbolos muito curtos e `reason` visível.
+`min_score`, penalização de identificadores muito curtos e `reason` visível.
 
 ---
 
-### F2 — Grafo de chamadas, `code:callers` e `code:blast`
+### F2 — `code:callers` e `code:blast` (sob demanda)
 
 **Problema.** `graph.sqlite` tem `symbols`/`imports`/`includes`, mas **não tem arestas de
 chamada**; não há blast radius transitivo nem impacto por diff.
 
 **Proposta.**
-- Estender o DDL de `graphdb.py` com:
-  ```sql
-  CREATE TABLE call_edges (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    from_file TEXT NOT NULL,
-    from_symbol TEXT,
-    to_symbol TEXT NOT NULL,
-    line INTEGER,
-    kind TEXT NOT NULL DEFAULT 'call',      -- call | ref | import | extends | implements
-    confidence TEXT NOT NULL DEFAULT 'heuristic'  -- parsed | heuristic
-  );
-  CREATE INDEX idx_call_to ON call_edges(to_symbol);
-  CREATE INDEX idx_call_from ON call_edges(from_symbol);
-  ```
-- Popular no `code:skeleton` (via `astsym.py`, extraindo chamadas) e/ou no `db:links`
-  (refs); usar `confidence` para separar ast-grep de ripgrep.
-- Nova tarefa `code:callers` (`read`): `required=["name"]`,
-  `optional=["direction","depth","min_confidence","json"]`; `direction=in|out`, `depth`
-  transitivo (BFS com limite).
-- Nova tarefa `code:blast` (`read`): `optional=["base","format","depth","json"]`;
-  `git diff --name-only <base>...HEAD` → arquivos → símbolos → `callers(in, depth)` →
-  tabelas/`table_ops` → áreas; saída `mapper.blast.v1` e `--format markdown` para PR.
+- **Sem `call_edges` persistido na v1.** Sem DDL novo, sem migração, sem scan global,
+  sem AST cross-file.
+- `code:callers` (`read`), `required=["name"]`, `optional=["depth","max_symbols","json"]`:
+  - usa `_reference_hits` (ripgrep), que `code:symbol` já usa (`jit.py:481-528`);
+  - mapeia cada hit para o símbolo que o contém via `symbols.line_start/line_end`;
+  - `depth` = BFS com limite de `max_symbols`; **somente `in`** (quem referencia X);
+  - `--direction out` (o que X chama) exige analisar o corpo → fica para F2b.
+- `code:blast` (`read`), `optional=["base","format","depth","json"]`:
+  - `git diff -U0 <base>...HEAD` → faixas de linha → símbolos que intersectam
+    (`symbols`) → `code:callers(in, depth)` → `table_ops` dos arquivos → áreas;
+  - `--format markdown` para PR; fora de git, erro limpo.
+- Não popular edges no `db:links` (SQL ≠ chamadas). Persistir edges/AST/`out`, se
+  necessário, vira F2b.
 
 **Contrato CLI.**
 ```text
-/mapper run code:callers --name salvar_veiculo --direction in --depth 2
+/mapper run code:callers --name salvar_veiculo --depth 2
 /mapper run code:blast --base origin/main --format markdown --depth 2
 ```
 
-**Arquivos.** `graphdb.py` (DDL + `callers`, `blast`); `astsym.py` (extração de chamadas);
-`tasks/jit.py` (`code:callers`); novo `tasks/blast.py`; `tasks/skeleton.py` e
-`tasks/links.py` (popular edges); `pack.py`; `tests/mapper/test_graphdb.py`,
-`test_callers.py`, `test_blast.py`.
+**Arquivos.** `tasks/jit.py` (`code:callers`), novo `tasks/blast.py`, `graphdb.py`
+(helper de símbolo por faixa, sem DDL), `pack.py`, `tests/mapper/test_callers.py`,
+`test_blast.py`.
 
 **Aceite.**
-- Em um diff de gold (ex.: fixture), `code:blast` lista os arquivos-irmãos que o PR real
-  tocou (padrão SWE-bench).
-- `code:callers --depth` respeita o limite e não entra em ciclo.
-- `confidence` visível; `--min_confidence parsed` filtra heurística.
+- Em um diff de gold, `code:blast` lista ≥ 80% dos arquivos-irmãos que o PR real tocou.
+- `code:callers --depth` respeita `max_symbols` e não entra em ciclo.
+- `confidence: heuristic` exposto no resultado (refs por nome podem colidir).
 - `code:blast --format markdown` é estável para comentário de PR.
+- **Zero** mudança de schema/migração.
 
-**Riscos.** Extração de chamadas em linguagens dinâmicas (PHP `$this->`, JS) gera
-falso positivo/negativo; mitigar com `confidence` e testes por stack
-(`test_links_profile.py`).
+**Riscos.** Refs por nome geram falso positivo em colisões (`save` em várias classes);
+mitigar com `max_symbols`, `confidence` e `reason` por hit. Extração AST de qualidade
+só na F2b.
 
 ---
 
-### F3 — Frescor por arquivo e auto-refresh incremental
+### F3 — Frescor por arquivo (F3a) e refresh opt-in (F3b)
 
 **Problema.** O manifesto é do projeto inteiro e o mapa só atualiza quando alguém roda
-`code:skeleton`; o Trail-Code revalida a working tree a cada query.
+`code:skeleton`; o Trail-Code revalida a working tree a cada query. Mas `manifest.py` já
+produz `hash/size/mtime` por arquivo (`inputs_from_index`, `manifest.py:78-94`), então a
+detecção barata já está a um passo.
 
 **Proposta.**
-- `knowledge:verify` ganha `--path <arquivo>` (status por arquivo) e o brief marca
-  spans `stale` usando `files.hash`/`files.mtime` (já existentes).
-- Auto-refresh opcional antes de `code:search/read/brief/symbol/callers`:
-  `stat(size+mtime)` da árvore; se mudou, reindexar **apenas** os arquivos alterados via
-  `index_cache` (`graphdb.py`), sem reconstruir tudo.
-- Flags: `--no-refresh` por comando e `MAPPER_NO_REFRESH=1` global; config
-  `refresh.mode = off|stat|hash` (default `stat`).
-- `code:skeleton --check` para CI (falha se o mapa divergiu).
+- **F3a (v1, baixo custo):**
+  - `knowledge:verify --path <arquivo>` devolve status por arquivo;
+  - `code:brief` marca spans `stale` comparando `manifest.inputs_from_index` com
+    `files.hash/mtime`;
+  - `code:skeleton --check` para CI (falha se o mapa divergiu).
+- **F3b (opcional):**
+  - `--refresh` explícito em `code:brief`/`code:search`; `code:skeleton` já é incremental
+    via `index_cache`, então o refresh reindexa só o que mudou;
+  - **nada automático em toda query** — evita efeito colateral pesado em `code:read`.
+- `--no-refresh` e `MAPPER_NO_REFRESH=1` para desligar; config `refresh.mode=off|stat|hash`
+  (default `off` na v1).
 
-**Arquivos.** `manifest.py` (status por path), `graphdb.py` (`reindex_changed`),
-`briefing.py` (spans stale), `tasks/jit.py`/`tasks/brief.py` (hook de refresh),
-`config.py`, `tests/mapper/test_manifest.py`, `test_freshness.py`.
+**Arquivos.** `manifest.py` (status por path), `briefing.py` (spans stale),
+`tasks/knowledge.py`, `tasks/brief.py`, `tasks/skeleton.py` (flag `--check` se não
+existir), `config.py`, `tests/mapper/test_manifest.py`, `test_freshness.py`.
 
 **Aceite.**
-- Editar um arquivo e rodar `code:brief` reflete a mudança (ou marca `stale`) sem
+- F3a: editar um arquivo e rodar `code:brief` marca o span como `stale` sem
   `code:skeleton` manual.
-- Tempo de refresh ocioso < 100 ms em repositório pequeno/médio.
-- `--no-refresh` reproduz o comportamento atual.
+- F3b: `--refresh` reindexa só o arquivo alterado e não altera o comportamento padrão.
+- `code:skeleton --check` falha em CI quando o mapa divergiu.
 
-**Riscos.** Repositórios gigantes; limitar por `max_files`/`max_file_mb` e permitir
-`refresh.mode=off`.
+**Riscos.** Repositórios gigantes; F3b limitado por `max_files`/`max_file_mb` e
+`refresh.mode=off` por padrão.
 
 ---
 
@@ -319,11 +325,13 @@ F4b). Garantir que `notes.path` não caia dentro de `knowledge/`.
 **Problema.** `code:search` é ripgrep cru; `level=map` lista arquivos sem hubs/hotspots.
 
 **Proposta.**
-- `code:search --group symbol --rank coupling`: agrupa hits por símbolo e ordena por
-  in-degree (F2; fallback para `symbols` sem edges).
+- `code:search --group symbol --rank coupling`: agrupa hits por símbolo (via
+  `symbols.line_start/line_end`) e ordena por in-degree (F2; fallback para a ordem dos
+  `symbols` quando não houver consulta).
 - `code:skeleton level=map` inclui bloco **hubs/hotspots** por in-degree, além dos
   diretórios.
-- `code:search --in <path>` e `--fixed`/`--ignore-case` para paridade de uso.
+- Restringir por `path` (já existe); **não** criar `--in`. `--fixed`/`--ignore-case` são
+  passthrough do ripgrep.
 
 **Arquivos.** `tasks/jit.py`, `tasks/skeleton.py`, `graphdb.py` (consulta in-degree),
 `tests/mapper/test_jit.py`, `test_skeleton_rank.py`.
@@ -334,25 +342,26 @@ F4b). Garantir que `notes.path` não caia dentro de `knowledge/`.
 
 ---
 
-### F6 — Viewer, atalhos MCP e integração com agente
+### F6 — Viewer estático e atalhos MCP (opcional)
 
-**Problema.** Não há visualização; MCP é sob demanda; sem statusline/hook.
+**Problema.** Não há visualização; MCP é sob demanda. Mas viewer/servidor é o item mais
+pesado e o menos alinhado ao escopo de mapeamento — fica **opcional**.
 
 **Proposta.**
-- `graph:viz [--export <dir>]`: gera um `index.html` autocontido com abas
-  **Contexto** (nós do mapa), **Código** (símbolos/`call_edges`) e **Outline**
-  (arquivo → classe → método). Sem servidor; export para CI/GitHub Pages.
-- Atalhos MCP novos em `mcp.shortcuts`: `map_recall`, `map_callers`, `map_blast`,
-  `map_notes`, `map_check`; `map_note` documentado como write.
-- Statusline/hook opcional: `mapper hooks statusline` mostra frescor e nº de notas;
-  integração com o `/watcher`/hooks do Crivonansky fica como follow-up, sem acoplar o pack.
+- `graph:viz --export <dir>` (somente export): gera um `index.html` autocontido com abas
+  **Contexto** (nós do mapa), **Código** (símbolos/`imports`, já que chamadas são sob
+  demanda) e **Outline** (arquivo → classe → método). Sem servidor.
+- Atalhos MCP para as tarefas estáveis: `map_recall`, `map_callers`, `map_blast`
+  (config + doc). Notas ficam na F4 e não entram aqui.
+- Statusline/hooks: **follow-up fora do pack**, não faz parte da v1.
 
-**Arquivos.** novo `viewer/` (template + assets), `tasks/graph.py` (`graph:viz`),
-`docs/plano-integracao-portable-mcp-mapper.md`, `hooks.py`, `tests/mapper/test_viz.py`.
+**Arquivos.** `viewer/` (template), `tasks/graph.py` (`graph:viz`),
+`docs/plano-integracao-portable-mcp-mapper.md`, `tests/mapper/test_viz.py`.
 
 **Aceite.**
 - `graph:viz --export site/` produz HTML abrível offline.
 - Atalhos MCP respondem e respeitam `read`/`write`.
+- Nenhum servidor/processo persistente é iniciado.
 
 ---
 
@@ -360,25 +369,26 @@ F4b). Garantir que `notes.path` não caia dentro de `knowledge/`.
 
 | Fase | Entrega | Impacto | Esforço | Depende de |
 |---|---|---|---|---|
-| F0 | Baseline + evals + métricas | alto (mede tudo) | baixo/médio | — |
-| F1 | `code:recall` NL → âncora | **muito alto** | médio | F0 |
-| F2 | `call_edges` + `callers` + `blast` | **muito alto** | alto | F0 |
-| F3 | Frescor por arquivo + auto-refresh | alto | médio | F2 (opcional) |
+| F0 | Reuso de `evals.py` + gold (brief e blast) + métricas opt-in | alto (mede tudo) | baixo | — |
+| F1 | `code:recall` com ranking heurístico | **muito alto** | baixo/médio | F0 |
+| F2 | `code:callers`/`code:blast` sob demanda (`in`) | **muito alto** | médio | F0 |
+| F3a | Frescor por arquivo + `code:brief` `stale` | alto | baixo | — |
+| F3b | `--refresh` opt-in | médio | baixo/médio | F3a |
 | F4 | Notas (Markdown + brief), opcional | baixo | baixo | F1 (opcional) |
 | F5 | Busca agrupada + hubs | médio | baixo | F2 |
-| F6 | Viewer + MCP + statusline | médio | médio | F2 (F4 opcional) |
+| F6 | Viewer estático + atalhos MCP, opcional | baixo/médio | médio | F2 |
 
-Ordem sugerida: **F0 → F1 → F2 → F3 → F5 → F6**. F1 e F2 podem correr em paralelo depois
-da F0; F4 é opcional, pode entrar a qualquer momento depois de F1 e não bloqueia nada.
+Ordem sugerida: **F0 → F1 → F2 → F3a → F5 → F6**. F3b e F4 são opcionais e não bloqueiam
+nada; F1 e F2 podem correr em paralelo depois da F0.
 
 ---
 
 ## 8. Métricas de sucesso
 
-- **Recall@3** do `code:recall` ≥ 80% nos casos-ouro.
+- **Recall@5** do `code:recall` ≥ 80% nos casos-ouro (mesma métrica de `evals.py`).
 - **Blast recall**: nos diffs de gold, `code:blast` cobre ≥ 80% dos arquivos-irmãos que o
   PR real tocou.
-- **Frescor**: `code:brief` reflete edição sem `code:skeleton` em < 1 s (repo médio).
+- **Frescor**: `code:brief` marca o span como `stale` após edição, sem `code:skeleton`.
 - **Eficiência do agente**: reduzir tool calls por tarefa (baseline F0 → pós-F1/F2).
 - **Notas (opcional)**: uma nota em `notes/` aparece no brief da âncora correspondente;
   nenhum falso match em âncora não relacionada.
@@ -393,8 +403,9 @@ da F0; F4 é opcional, pode entrar a qualquer momento depois de F1 e não bloque
 |---|---|
 | Scope creep (virar Trail-Code) | checklist de não-objetivos; manter DB/SQL/audit/redact como diferencial |
 | Política de escrita | F4 v1 não cria tarefa `write` (notas são arquivos); `code:note`/`code:check` só na F4b |
-| Performance em repo grande | `refresh.mode=off`, `max_file_mb`, reindex só do que mudou |
-| Falso positivo em call graph | `confidence` + `--min_confidence`; testes por stack |
+| Performance em repo grande | `refresh.mode=off` (F3b opt-in), `max_file_mb`, reindex só do que mudou |
+| Falso positivo em `code:callers` | refs por nome têm colisão; expor `confidence: heuristic` e limitar com `max_symbols` |
+| Migração de schema | F2 v1 não persiste edges; se F2b persistir, bumpar `SCHEMA_VERSION` e migrar |
 | Determinismo | nenhum embedding/LLM no `read`; `--deep`/RAG só opt-in |
 | Compatibilidade do catálogo | atualizar `TASKS` + `_load_tasks` + `pack.py` + docs + testes |
 | PII/segredos nas notas | `redact` obrigatório; `keep_raw_log=false` |
@@ -409,7 +420,7 @@ da F0; F4 é opcional, pode entrar a qualquer momento depois de F1 e não bloque
 - `README.md` (seção de tarefas) e `AGENTS.md` atualizados.
 - Atalho MCP em `docs/plano-integracao-portable-mcp-mapper.md` quando aplicável.
 - `pytest tests/mapper -q` verde.
-- Métrica da fase registrada em `metrics.jsonl`/evals.
+- Métrica da fase registrada nos evals (e em `runs/metrics/` quando habilitado).
 
 ---
 
@@ -418,14 +429,14 @@ da F0; F4 é opcional, pode entrar a qualquer momento depois de F1 e não bloque
 | Trail-Code | Proposta no `/mapper` |
 |---|---|
 | `trail ask` | `code:recall` + `code:brief --query` |
-| `trail callers -d N` | `code:callers --direction in|out --depth N` |
-| `trail blast` | `code:blast --base --format markdown` |
+| `trail callers -d N` | `code:callers --depth N` (`in`, sob demanda) |
+| `trail blast` | `code:blast --base --format markdown` (`git diff -U0`) |
 | `trail grep` agrupado | `code:search --group symbol --rank coupling` |
 | `trail map` hubs/hotspots | `code:skeleton level=map` + bloco hubs |
 | `trail skeleton` / `file_api` | `code:outline` (já existe) |
-| auto-refresh working tree | F3 (stat + reindex incremental) |
+| auto-refresh working tree | F3a (stale por arquivo) + F3b (`--refresh` opt-in) |
 | `.trail/learnings` + `trail check` | F4 v1: Markdown + `touches` no brief; `trail check` só na F4b |
-| `trail viz` | `graph:viz --export` |
-| `trail init` hooks/statusline | F6 (`mapper hooks statusline`, follow-up) |
+| `trail viz` | `graph:viz --export` (opcional) |
+| `trail init` hooks/statusline | fora da v1 (follow-up) |
 | MCP `trail_*` | atalhos `map_*` (já existe o padrão; adicionar os novos) |
-| SWE-bench/bench | F0 (evals + métricas) |
+| SWE-bench/bench | F0 (evals + gold de blast) |
