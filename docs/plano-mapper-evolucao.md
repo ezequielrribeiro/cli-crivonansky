@@ -78,6 +78,8 @@ Base de código consultada (via MCP `crivonansky_map_*`):
 - Substituir `/rag` (docs) ou `/llm` (geração) — apenas **consumir** quando o usuário pedir.
 - Reescrever o parser em tree-sitter (pode ser avaliado depois para linguagens específicas).
 - Time server / workspace compartilhado (o Trail-Code tem como “soon”; aqui fica fora).
+- Construir um subsistema de learnings na v1 (schema/FTS/lifecycle/`code:check`);
+  a F4 é convenção mínima, opcional e sem escrita.
 - Auto-update/telemetria.
 
 ---
@@ -92,7 +94,7 @@ Base de código consultada (via MCP `crivonansky_map_*`):
   âncora ─────────────► code:brief  ───────────────────────────────┐
                        │  frescor (manifest + files.hash/mtime)     │
                        │  impacto (table_ops / symbols / call_edges)│
-                       │  notas (notes / note_links)  (novo)        │
+                       │  notas Markdown (scan no brief)  (novo)    │
                        └─────────────────────────────────────────────┘
                                        ▲
   código ─────────────► code:skeleton / db:links ──► graph.sqlite
@@ -100,13 +102,14 @@ Base de código consultada (via MCP `crivonansky_map_*`):
                        │  table_ops, fk_inferred, includes,        │
                        │  index_cache                              │
                        │  + call_edges (novo)                      │
-                       │  + notes, note_links, note_sources (novo)  │
+                       │  (notas Markdown ficam fora do graph)      │
                        └─────────────────────────────────────────────┘
                                        ▲
-  diff git ───────────► code:blast / code:check / code:callers (novos)
+  diff git ───────────► code:blast / code:callers (novos)
 ```
 
-Tudo continua em `workspace/knowledge/` (gitignored), com `graph.path` configurável.
+O mapa continua em `workspace/knowledge/` (gitignored), com `graph.path` configurável;
+notas ficam em `notes.path` (fora de `knowledge/`).
 
 ---
 
@@ -263,52 +266,51 @@ falso positivo/negativo; mitigar com `confidence` e testes por stack
 
 ---
 
-### F4 — Learnings: notas + `code:check`
+### F4 — Notas de decisão (opcional, pós-F3): convenção + brief
 
 **Problema.** O mapper não guarda “por que”, “o que foi descartado”, “cuidado com X”.
-É o maior gap de valor frente ao Trail-Code.
+É um gap de valor frente ao Trail-Code, mas **não é mapeamento** — é conhecimento.
+Um subsistema completo (schema, FTS, lifecycle, `code:check`) adicionaria complexidade
+desproporcional ao pack e duplicaria o que Graft/Trail-Code já fazem melhor.
 
-**Proposta.**
-- Notas em Markdown revisável em `workspace/knowledge/notes/` (ou `<repo>/.mapper/notes/`
-  quando o usuário quiser versionar), com frontmatter:
+**Proposta (v1 mínima).**
+- Notas são **arquivos Markdown** em `notes.path` (default `<workspace>/notes/`,
+  configurável; opcionalmente `<repo>/.mapper/notes/` para versionar). Ficam **fora** de
+  `workspace/knowledge/`, que é regenerado por `code:skeleton`/`db:links`.
+- Frontmatter mínimo:
   ```yaml
   title: Manter retry em 4
-  author: <user@host>
-  date: 2026-12-03
   touches: [codigo-fonte/aluguel/devolver.php, tb_alugueis, salvar_veiculo]
   ```
-  Corpo com `Decidido` / `Testado e descartado` / `Cuidado`.
-- Indexar em `graph.sqlite` (`notes`, `note_links`, `note_sources`) por hash de conteúdo.
-- Novas tarefas:
-  - `code:note` (`intent=write`): `--title`, `--touches`, corpo via stdin/`--text`;
-    aplica `redact`; exige `--yes`/`allow_write`.
-  - `code:notes` (`read`): lista/busca notas por âncora.
-  - `code:check` (`read`): compara `git diff` com as notas que tocam os arquivos
-    alterados; sai com código 1 em conflito e cita autor/data.
-- `code:brief` inclui uma seção **Notas** com as que tocam a âncora.
+  Corpo livre (sugestão: `Decidido` / `Testado e descartado` / `Cuidado`).
+- `code:brief` faz um **scan linear** dos `.md`, casa `touches` com a âncora
+  (path normalizado, símbolo ou tabela) e inclui até `brief.notes_max` notas dentro do
+  orçamento existente, registrando omissões.
+- **Sem** tabela nova no `graph.sqlite`, **sem** FTS, **sem** tarefa de escrita, **sem**
+  `code:check`, **sem** lifecycle. O usuário/agente cria as notas com as ferramentas de
+  arquivo que já existem.
 
-**Contrato CLI.**
+**Contrato CLI.** Nenhum comando novo obrigatório; o consumo é automático no brief:
 ```text
-/mapper run code:note --title "Manter retry em 4" --touches client.php,tb_alugueis
-/mapper run code:check --base origin/main
-/mapper run code:notes --touches tb_alugueis
+/mapper run code:brief --table tb_alugueis   # inclui notas cujo touches casa
 ```
+Opcional (conveniência): `code:notes [--touches ...]` apenas lista/casa notas — sem escrita.
 
-**MCP.** `map_notes`/`map_check` como `read`; `map_note` só com `allow_write` (bloqueado
-por padrão). Documentar em `mcp.shortcuts`.
-
-**Arquivos.** Novo `notes.py`, `tasks/notes.py`, `tasks/check.py`; `graphdb.py`
-(DDL + queries); `briefing.py` (seção notas); `pack.py`; `config.py` (`notes.path`);
-`tests/mapper/test_notes.py`, `test_check.py`.
+**Arquivos.** Novo `notes.py` (frontmatter + match); `briefing.py` (seção Notas);
+`config.py` (`notes.path`, `brief.notes_max`); `tests/mapper/test_notes.py`.
 
 **Aceite.**
-- Nota salva, linkada e exibida no brief da âncora.
-- `code:check` detecta conflito em um diff de gold e não gera falso positivo no caso
-  “ok”.
-- Redaction aplicada; `code:note` bloqueado no MCP sem `allow_write`.
+- Uma nota em `notes/` aparece no brief da âncora correspondente e **não** aparece em
+  âncora não relacionada.
+- Zero mudança de schema (`graph.sqlite` intacto) e zero tarefa `write` nova.
+- `pytest tests/mapper -q` verde.
 
-**Riscos.** Escopo de armazenamento (workspace gitignored vs repo versionado); decidir
-por config e documentar. Política de escrita do MCP.
+**Gatilho para evoluir (F4b).** Só com uso real: > ~500 notas, necessidade de gate em PR
+ou pedido de time. Aí sim avaliar índice/FTS, lifecycle e `code:check` — como otimização,
+não como requisito.
+
+**Riscos.** Notas desatualizadas sem aviso (aceitável no v1; `notes --stale` fica para a
+F4b). Garantir que `notes.path` não caia dentro de `knowledge/`.
 
 ---
 
@@ -362,12 +364,12 @@ por config e documentar. Política de escrita do MCP.
 | F1 | `code:recall` NL → âncora | **muito alto** | médio | F0 |
 | F2 | `call_edges` + `callers` + `blast` | **muito alto** | alto | F0 |
 | F3 | Frescor por arquivo + auto-refresh | alto | médio | F2 (opcional) |
-| F4 | Notas + `code:check` | **muito alto** | alto | F1/F2 |
+| F4 | Notas (Markdown + brief), opcional | baixo | baixo | F1 (opcional) |
 | F5 | Busca agrupada + hubs | médio | baixo | F2 |
-| F6 | Viewer + MCP + statusline | médio | médio | F2/F4 |
+| F6 | Viewer + MCP + statusline | médio | médio | F2 (F4 opcional) |
 
-Ordem sugerida: **F0 → F1 → F2 → F3 → F4 → F5 → F6**. F1 e F2 podem correr em paralelo
-depois da F0; F4 depende de F1/F2 para linkar notas a âncoras e impacto.
+Ordem sugerida: **F0 → F1 → F2 → F3 → F5 → F6**. F1 e F2 podem correr em paralelo depois
+da F0; F4 é opcional, pode entrar a qualquer momento depois de F1 e não bloqueia nada.
 
 ---
 
@@ -378,8 +380,8 @@ depois da F0; F4 depende de F1/F2 para linkar notas a âncoras e impacto.
   PR real tocou.
 - **Frescor**: `code:brief` reflete edição sem `code:skeleton` em < 1 s (repo médio).
 - **Eficiência do agente**: reduzir tool calls por tarefa (baseline F0 → pós-F1/F2).
-- **Notas**: ≥ 1 nota recuperada no brief em tarefas com decisão registrada; `code:check`
-  sem falso positivo nos casos “ok”.
+- **Notas (opcional)**: uma nota em `notes/` aparece no brief da âncora correspondente;
+  nenhum falso match em âncora não relacionada.
 - **Sem regressão**: `pytest tests/mapper -q` verde; determinismo preservado (sem rede/LLM
   no caminho `read`).
 
@@ -390,7 +392,7 @@ depois da F0; F4 depende de F1/F2 para linkar notas a âncoras e impacto.
 | Risco | Mitigação |
 |---|---|
 | Scope creep (virar Trail-Code) | checklist de não-objetivos; manter DB/SQL/audit/redact como diferencial |
-| Política de escrita | `code:note` só na CLI com `--yes`; MCP `allow_write=false` por padrão |
+| Política de escrita | F4 v1 não cria tarefa `write` (notas são arquivos); `code:note`/`code:check` só na F4b |
 | Performance em repo grande | `refresh.mode=off`, `max_file_mb`, reindex só do que mudou |
 | Falso positivo em call graph | `confidence` + `--min_confidence`; testes por stack |
 | Determinismo | nenhum embedding/LLM no `read`; `--deep`/RAG só opt-in |
@@ -422,7 +424,7 @@ depois da F0; F4 depende de F1/F2 para linkar notas a âncoras e impacto.
 | `trail map` hubs/hotspots | `code:skeleton level=map` + bloco hubs |
 | `trail skeleton` / `file_api` | `code:outline` (já existe) |
 | auto-refresh working tree | F3 (stat + reindex incremental) |
-| `.trail/learnings` + `trail check` | F4 (`code:note`/`code:notes`/`code:check`) |
+| `.trail/learnings` + `trail check` | F4 v1: Markdown + `touches` no brief; `trail check` só na F4b |
 | `trail viz` | `graph:viz --export` |
 | `trail init` hooks/statusline | F6 (`mapper hooks statusline`, follow-up) |
 | MCP `trail_*` | atalhos `map_*` (já existe o padrão; adicionar os novos) |
