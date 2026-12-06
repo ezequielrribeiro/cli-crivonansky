@@ -64,6 +64,8 @@ def test_fixed_denials_cannot_be_released_by_config():
     config = _cfg(commands={"/docker": "read", "/dev": "read"})
     assert classify("/docker", ["shell", "php"], config).intent == "denied"
     assert classify("/dev", ["run", "watch", "default"], config).intent == "denied"
+    assert classify("/dev", ["run", "--watch", "--task", "x"], config).intent == "denied"
+    assert classify("/dev", ["run", "--watch-background", "--task", "x"], config).intent == "denied"
 
 
 def test_config_commands_override_builtin():

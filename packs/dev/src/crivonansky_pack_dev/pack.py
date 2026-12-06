@@ -19,6 +19,11 @@ PACK = PackManifest(
                     options=(
                         Option("task", default="default", metavar="nome"),
                         Option("watch", type="bool", help="Executa em modo watch"),
+                        Option(
+                            "watch-background",
+                            type="bool",
+                            help="Inicia o watch em background e retorna",
+                        ),
                     ),
                 ),
                 Action("list", "Lista as tasks registradas"),

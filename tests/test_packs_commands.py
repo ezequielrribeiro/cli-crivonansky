@@ -118,10 +118,19 @@ def test_dev_run_watch_flag(executor, tmp_path, monkeypatch):
     )
     monkeypatch.chdir(tmp_path)
 
-    ok, data, _ = _run(executor, "/dev run --task harmless --watch")
+    try:
+        ok, data, _ = _run(
+            executor, "/dev run --task harmless --watch --watch-background"
+        )
 
-    assert ok is True
-    assert data == {"task": "harmless", "watch": True}
+        assert ok is True
+        assert data["task"] == "harmless"
+        assert data["watch"]["running"] is True
+        assert data["watch"]["tasks"] == ["harmless"]
+    finally:
+        from crivonansky.run.watcher import stop_all
+
+        stop_all()
 
 
 def test_dev_run_rejects_positional_task(executor):

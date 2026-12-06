@@ -144,8 +144,11 @@ def _fixed_denial(key: str, args: list[str] | None = None) -> str | None:
     lowered = [str(arg).lower() for arg in (args or [])]
     if key == "/docker" and lowered[:1] == ["shell"]:
         return FIXED_REASONS["docker-shell"]
-    if key == "/dev" and lowered[:2] == ["run", "watch"]:
-        return FIXED_REASONS["dev-watch"]
+    if key == "/dev" and lowered[:1] == ["run"]:
+        if len(lowered) >= 2 and lowered[1] == "watch":
+            return FIXED_REASONS["dev-watch"]
+        if any(token == "--watch" or token.startswith("--watch-") for token in lowered):
+            return FIXED_REASONS["dev-watch"]
     if key == "/watcher":
         if lowered[:1] == ["run"]:
             return FIXED_REASONS["watcher-run"]

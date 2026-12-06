@@ -63,7 +63,12 @@ def run(pack, parsed):
     if action == "init":
         return _init_runfile()
 
-    return _run_task(executor, parsed["task"], watch=parsed["watch"])
+    return _run_task(
+        executor,
+        parsed["task"],
+        watch=parsed["watch"],
+        watch_background=parsed["watch_background"],
+    )
 
 
 def _list_tasks(executor):
@@ -89,7 +94,7 @@ def _list_tasks(executor):
     return True, {"tasks": sorted(tasks.keys())}
 
 
-def _run_task(executor, task_name, watch=False):
+def _run_task(executor, task_name, watch=False, watch_background=False):
     loaded = load_runfile(executor)
     if not loaded:
         print("[red]Arquivo runfile.py nao encontrado[/red]")
@@ -115,7 +120,18 @@ def _run_task(executor, task_name, watch=False):
             print(f"[red]Task '{task_name}' falhou[/red]")
             return False, result
         if watch:
-            result["watch"] = True
+            from crivonansky.run.watcher import WatchHandle
+
+            patterns = task_def.inputs or ["**/*"]
+            handle = WatchHandle(
+                patterns,
+                (task_name,),
+                ignore=None,
+                initial=False,
+                registry=registry,
+            )
+            handle.start(block=not watch_background)
+            result["watch"] = handle.status()
         return True, result
     except Exception as exc:  # noqa: BLE001 - reportar e devolver falha
         print(f"[red]Erro na task '{task_name}': {exc}[/red]")
