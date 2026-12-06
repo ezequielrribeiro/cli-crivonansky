@@ -31,11 +31,33 @@ def test_initialize_echoes_protocol_and_includes_instructions(monkeypatch):
 
 def test_tools_list_exposes_generic_tools(monkeypatch):
     monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+    monkeypatch.setattr(mcp_server, "ACTIVE_MODE", "full")
 
     response = _call("tools/list")[0]
 
     names = {tool["name"] for tool in response["result"]["tools"]}
     assert {"crivonansky_commands", "crivonansky_help", "crivonansky_execute"} <= names
+
+
+def test_tools_list_lite_hides_catalog(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+    monkeypatch.setattr(mcp_server, "ACTIVE_MODE", "lite")
+
+    response = _call("tools/list")[0]
+
+    names = {tool["name"] for tool in response["result"]["tools"]}
+    assert "crivonansky_commands" not in names
+    assert {"crivonansky_help", "crivonansky_execute"} <= names
+
+
+def test_commands_summary_is_smaller(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+
+    full, _ = mcp_server.tool_commands({})
+    summary, _ = mcp_server.tool_commands({"summary": True})
+
+    assert len(summary) < len(full)
+    assert "/docker" in summary
 
 
 def test_notifications_have_no_response():

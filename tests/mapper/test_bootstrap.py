@@ -20,6 +20,6 @@ def test_ensure_deps_true_for_installed_dependency():
 def test_hint_points_to_the_requirements_file():
     text = bootstrap.hint(["foo"])
 
-    assert "requirements-mapper.txt" in text
+    assert "requirements.txt" in text
     assert "foo" in text
-    assert "pip install" in text
+    assert "uv pip install" in text

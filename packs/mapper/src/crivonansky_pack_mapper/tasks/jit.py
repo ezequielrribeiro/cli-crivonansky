@@ -16,7 +16,7 @@ import os
 import re
 import shutil
 
-from .. import astsym
+from .. import astsym, graphdb, refresh
 from crivonansky_pack_mapper.core import redact
 from crivonansky_pack_mapper.core.catalog import register
 from crivonansky_pack_mapper.core.config import get_tool_path
@@ -26,6 +26,7 @@ from ..profiles import resolve_profile
 from crivonansky_pack_mapper.core.runner import run_process
 from crivonansky_pack_mapper.core.task_types import TaskResult, TaskSpec
 from crivonansky_pack_mapper.core.util import (
+    as_bool,
     as_int,
     ensure_allowed,
     legacy_repo,
@@ -174,6 +175,52 @@ def _search_root(ctx, scope: str) -> list[str]:
     return [legacy_repo(ctx)]
 
 
+def _search_groups(ctx, hits: list[dict]) -> list[dict]:
+    """Agrupa hits pelo símbolo que contém a linha (fallback por arquivo)."""
+    root = legacy_repo(ctx)
+    inbound = graphdb.inbound_by_file(ctx)
+    groups: dict[tuple, dict] = {}
+    for hit in hits:
+        relative = os.path.relpath(hit["path"], root).replace("\\", "/")
+        symbol = graphdb.symbol_at(ctx, relative, hit["line"])
+        if symbol:
+            key = (relative, str(symbol["name"]), int(symbol["line_start"] or 0))
+            label = str(symbol["name"])
+            span = (int(symbol["line_start"] or 0), int(symbol["line_end"] or 0))
+            kind = symbol.get("kind") or "symbol"
+        else:
+            key = (relative, "", 0)
+            label = "(fora de símbolo)"
+            span = (0, 0)
+            kind = ""
+        group = groups.setdefault(
+            key,
+            {
+                "symbol": label,
+                "kind": kind,
+                "file": relative,
+                "line": span[0],
+                "end": span[1],
+                "hits": [],
+                "files": set(),
+            },
+        )
+        group["hits"].append(hit)
+        group["files"].add(relative)
+
+    ordered = list(groups.values())
+    for group in ordered:
+        group["count"] = len(group["hits"])
+        group["file_count"] = len(group["files"])
+        group["coupling"] = (
+            group["file_count"] * 10
+            + min(inbound.get(group["file"], 0), 50)
+            + group["count"]
+        )
+        group["files"] = sorted(group["files"])
+    return ordered
+
+
 # ---------------------------------------------------------------------------
 # code:search
 # ---------------------------------------------------------------------------
@@ -200,6 +247,17 @@ def handle_search(ctx, params):
             "nada para buscar: repositório inexistente",
             exit_code=2,
         )
+
+    group = str(params.get("group") or "").strip().lower()
+    if group not in ("", "symbol"):
+        return TaskResult(False, "group inválido (use symbol)", exit_code=2)
+    rank = str(params.get("rank") or "coupling").strip().lower()
+    if rank not in ("coupling", "order"):
+        return TaskResult(False, "rank inválido (use coupling ou order)", exit_code=2)
+
+    refreshed = refresh.maybe(ctx, params)
+    if refreshed is not None and not refreshed.success:
+        return refreshed
 
     path = params.get("path")
     if path:
@@ -253,9 +311,29 @@ def handle_search(ctx, params):
         + (f" — mostrando {len(shown)}" if total > len(shown) else ""),
         "",
     ]
-    for hit in shown:
-        text = redact.redact_source(hit["text"][:MAX_COLUMN_CHARS], ctx.config)
-        lines.append(f"{_display_path(hit['path'], roots)}:{hit['line']}: {text}")
+    if group == "symbol":
+        groups = _search_groups(ctx, shown)
+        if rank == "coupling":
+            groups.sort(key=lambda item: (-item["coupling"], item["file"], item["line"]))
+        else:
+            groups.sort(key=lambda item: (item["file"], item["line"], item["symbol"]))
+        for item in groups:
+            span = f":{item['line']}" if item["line"] else ""
+            if item["end"] and item["end"] != item["line"]:
+                span += f"-{item['end']}"
+            lines.append(
+                f"## `{item['symbol']}` (`{item['file']}{span}`) — "
+                f"{item['count']} hit(s), {item['file_count']} arquivo(s), "
+                f"coupling {item['coupling']}"
+            )
+            for hit in item["hits"]:
+                text = redact.redact_source(hit["text"][:MAX_COLUMN_CHARS], ctx.config)
+                lines.append(f"- {_display_path(hit['path'], roots)}:{hit['line']}: {text}")
+            lines.append("")
+    else:
+        for hit in shown:
+            text = redact.redact_source(hit["text"][:MAX_COLUMN_CHARS], ctx.config)
+            lines.append(f"{_display_path(hit['path'], roots)}:{hit['line']}: {text}")
     if total > len(shown):
         lines.extend(
             [
@@ -567,6 +645,138 @@ def handle_symbol(ctx, params):
 
 
 # ---------------------------------------------------------------------------
+# code:callers
+# ---------------------------------------------------------------------------
+def callers_data(
+    ctx,
+    name: str,
+    *,
+    depth: int = 1,
+    max_symbols: int = 100,
+    profile=None,
+) -> dict:
+    """Quem referencia ``name`` (BFS ``in``), mapeando hits para símbolos.
+
+    Sem arestas persistidas: cada referência vem do ripgrep e é resolvida pelo
+    intervalo do símbolo no ``graph.sqlite``. O resultado é heurístico e
+    declara isso explicitamente.
+    """
+    depth = max(0, min(int(depth or 0), 10))
+    max_symbols = max(1, min(int(max_symbols or 1), 500))
+    if profile is None:
+        profile = resolve_profile(ctx.config)
+
+    root = legacy_repo(ctx)
+    seen: set[tuple[str, str, int]] = set()
+    expanded: set[str] = set()
+    queue: list[tuple[str, int]] = [(str(name), 0)]
+    callers: list[dict] = []
+    unmapped = 0
+
+    while queue and len(callers) < max_symbols:
+        current, level = queue.pop(0)
+        if level >= depth or current in expanded:
+            continue
+        expanded.add(current)
+        limit = max(max_symbols * 4, 50)
+        hits, _total = _reference_hits(ctx, current, limit, profile)
+        for hit in hits:
+            try:
+                relative = os.path.relpath(hit["path"], root).replace("\\", "/")
+            except ValueError:
+                continue
+            symbol = graphdb.symbol_at(ctx, relative, hit["line"])
+            if symbol is None:
+                unmapped += 1
+                continue
+            if symbol["name"] == current and level == 0:
+                continue  # a própria definição casa com ``nome(``
+            key = (relative, str(symbol["name"]), int(symbol["line_start"] or 0))
+            if key in seen:
+                continue
+            seen.add(key)
+            callers.append(
+                {
+                    "symbol": symbol["name"],
+                    "kind": symbol.get("kind") or "symbol",
+                    "file": relative,
+                    "line": int(symbol["line_start"] or 0),
+                    "end": int(symbol["line_end"] or symbol["line_start"] or 0),
+                    "called": current,
+                    "depth": level + 1,
+                    "reference_line": int(hit["line"] or 0),
+                    "reason": f"referencia {current}",
+                }
+            )
+            queue.append((str(symbol["name"]), level + 1))
+            if len(callers) >= max_symbols:
+                break
+
+    callers.sort(key=lambda item: (item["depth"], item["file"], item["line"]))
+    return {
+        "schema": "mapper.callers.v1",
+        "name": str(name),
+        "depth": depth,
+        "max_symbols": max_symbols,
+        "confidence": "heuristic",
+        "callers": callers,
+        "unmapped_references": unmapped,
+        "truncated": len(callers) >= max_symbols,
+    }
+
+
+def _render_callers(payload: dict) -> str:
+    lines = [
+        f"# Callers: `{payload['name']}` (profundidade {payload['depth']})",
+        "",
+        f"- confiança: {payload['confidence']}",
+        f"- {len(payload['callers'])} símbolo(s) chamador(es)",
+        "",
+    ]
+    for item in payload["callers"]:
+        lines.append(
+            f"- d{item['depth']} `{item['symbol']}` em `{item['file']}:{item['line']}` "
+            f"→ {item['called']} (L{item['reference_line']})"
+        )
+    if not payload["callers"]:
+        lines.append("- (nenhum chamador encontrado)")
+    if payload.get("unmapped_references"):
+        lines.append(
+            f"\n- {payload['unmapped_references']} referência(s) fora de símbolo "
+            "(rode `code:skeleton` para resolver)"
+        )
+    return "\n".join(lines)
+
+
+def handle_callers(ctx, params):
+    name = params.get("name")
+    if not name:
+        return TaskResult(False, "parâmetro 'name' obrigatório", exit_code=2)
+    if rg_bin(ctx) is None:
+        return _unavailable(ctx)
+    try:
+        profile = resolve_profile(ctx.config)
+    except ValueError as exc:
+        return TaskResult(False, str(exc), exit_code=2)
+
+    depth = max(1, min(as_int(params.get("depth"), 1), 10))
+    max_symbols = max(1, min(as_int(params.get("max_symbols"), 100), 500))
+    payload = callers_data(
+        ctx, str(name), depth=depth, max_symbols=max_symbols, profile=profile
+    )
+    if as_bool(params.get("json")):
+        details = json.dumps(payload, ensure_ascii=False, indent=2)
+    else:
+        details = _render_callers(payload)
+    return TaskResult(
+        True,
+        f"{len(payload['callers'])} chamador(es) de {name}",
+        details=details,
+        meta={"callers": len(payload["callers"]), "depth": depth},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Registro
 # ---------------------------------------------------------------------------
 register(
@@ -575,7 +785,16 @@ register(
         intent="read",
         description="Busca textual (ripgrep) no repositório",
         required=["pattern"],
-        optional=["path", "glob", "max_results", "scope"],
+        optional=[
+            "path",
+            "glob",
+            "max_results",
+            "scope",
+            "group",
+            "rank",
+            "refresh",
+            "no_refresh",
+        ],
         handler=handle_search,
     )
 )
@@ -610,5 +829,17 @@ register(
         required=["name"],
         optional=["kind", "max_results"],
         handler=handle_symbol,
+    )
+)
+
+register(
+    TaskSpec(
+        name="code:callers",
+        pack="mapper",
+        intent="read",
+        description="Quem chama um símbolo (BFS sob demanda, heurístico)",
+        required=["name"],
+        optional=["depth", "max_symbols", "json"],
+        handler=handle_callers,
     )
 )

@@ -23,7 +23,7 @@ import re
 import time
 from datetime import datetime
 
-from .. import astsym
+from .. import astsym, manifest
 from crivonansky_pack_mapper.core.catalog import register
 from ..filters import config_excludes, iter_files, relative
 from crivonansky_pack_mapper.core.formatter import cut_head
@@ -119,7 +119,7 @@ def _imports(text: str, path: str, profile) -> list[str]:
     return astsym.extract_imports(text, path, profile.import_patterns)
 
 
-def _entry(path: str, repo: str, profile) -> dict:
+def _entry(path: str, repo: str, profile, digest: bool = False) -> dict:
     size = os.path.getsize(path)
     try:
         text = read_text(path, profile.encoding)
@@ -133,6 +133,7 @@ def _entry(path: str, repo: str, profile) -> dict:
         "loc": text.count("\n") + (0 if text.endswith("\n") or not text else 1),
         "mtime": int(os.path.getmtime(path)),
         "size": size,
+        "hash": (manifest.hash_file(path) if digest else ""),
         "symbols": (
             astsym.definitions(text, path, profile.languages, profile.definition_kinds)
             if size <= MAX_PARSE_BYTES
@@ -390,15 +391,81 @@ def _map_sections(
     return sections
 
 
+def _symbol_hubs(repo: str, files_index: dict, profile, top: int) -> list[tuple[str, int]]:
+    """Símbolos mais referenciados (varredura limitada; heurística de hubs)."""
+    names = sorted(
+        {
+            str(symbol.get("name") or "")
+            for entry in files_index.values()
+            for symbol in entry.get("symbols") or []
+            if len(str(symbol.get("name") or "")) >= 3
+        }
+    )
+    if not names or len(files_index) > 500 or len(names) > 400:
+        return []
+    pattern = re.compile(
+        r"(?<![\w$])(" + "|".join(re.escape(name) for name in names) + r")(?![\w$])"
+    )
+    counts: dict[str, int] = {name: 0 for name in names}
+    for rel in files_index:
+        path = os.path.join(repo, rel)
+        if not os.path.isfile(path) or os.path.getsize(path) > MAX_PARSE_BYTES:
+            continue
+        try:
+            text = read_text(path, profile.encoding)
+        except OSError:
+            continue
+        for match in pattern.finditer(text):
+            counts[match.group(1)] = counts.get(match.group(1), 0) + 1
+    ranked = sorted(
+        ((name, count) for name, count in counts.items() if count > 1),
+        key=lambda item: (-item[1], item[0]),
+    )
+    return ranked[:top]
+
+
+def _hub_lines(
+    files_index: dict, repo: str | None, profile, recent: dict | None, top: int
+) -> list[str]:
+    inbound = _inbound(files_index)
+    file_hubs = sorted(
+        ((path, count) for path, count in inbound.items() if count > 0),
+        key=lambda item: (-item[1], item[0]),
+    )[:top]
+    lines = ["## Hubs e hotspots", ""]
+    if file_hubs:
+        lines.append(
+            "- arquivos por in-degree: "
+            + ", ".join(f"`{path}` ({count})" for path, count in file_hubs)
+        )
+    if repo and profile:
+        symbol_hubs = _symbol_hubs(repo, files_index, profile, top)
+        if symbol_hubs:
+            lines.append(
+                "- símbolos mais referenciados: "
+                + ", ".join(f"`{name}` ({count})" for name, count in symbol_hubs)
+            )
+    if len(lines) == 2:
+        return []
+    lines.append("")
+    return lines
+
+
 def _render_map(
     files_index: dict,
     tables: dict,
     generated_at: str,
     recent: dict | None = None,
     top: int | None = MAP_TOP_FILES,
+    repo: str | None = None,
+    profile=None,
+    hubs: bool = True,
+    hubs_max: int = 8,
 ) -> str:
     scores = rank_files(files_index, recent)
     parts = _map_header(generated_at, top)
+    if hubs:
+        parts += _hub_lines(files_index, repo, profile, recent, hubs_max)
     for _directory, lines in _map_sections(files_index, scores, top):
         parts += lines
     return "\n".join(parts)
@@ -650,6 +717,57 @@ def _find_part_for_dir(ctx, directory: str) -> str | None:
 # ---------------------------------------------------------------------------
 # Handler
 # ---------------------------------------------------------------------------
+def _check(ctx, repo: str, profile, exclude, full: bool) -> TaskResult:
+    """``--check``: falha se o mapa divergiu das fontes (CI)."""
+    target = project_path(ctx)
+    previous = {} if full else _load_previous(target)
+    if not previous or previous.get("version") != PROJECT_VERSION:
+        return TaskResult(
+            False,
+            "mapa ausente ou de versão antiga; rode `code:skeleton`",
+            exit_code=2,
+            status="stale",
+        )
+    previous_files = previous.get("files_index") or {}
+    changed: list[str] = []
+    current: set[str] = set()
+    for path in iter_files(repo, profile.code_extensions, exclude=exclude):
+        rel = relative(repo, path)
+        current.add(rel)
+        try:
+            size = os.path.getsize(path)
+            mtime = int(os.path.getmtime(path))
+        except OSError:
+            continue
+        cached = previous_files.get(rel)
+        if not cached:
+            changed.append(f"novo: {rel}")
+        elif int(cached.get("size") or 0) != size or int(cached.get("mtime") or 0) != mtime:
+            changed.append(f"alterado: {rel}")
+    for rel in sorted(set(previous_files) - current):
+        changed.append(f"removido: {rel}")
+
+    fresh = manifest.verify(ctx, deep=True)
+    if fresh.get("status") == "stale":
+        changed.extend(f"manifesto: {item}" for item in fresh.get("reasons") or [])
+
+    if changed:
+        shown = changed[:20]
+        more = len(changed) - len(shown)
+        details = "\n".join([f"- {item}" for item in shown])
+        if more:
+            details += f"\n- … +{more} divergência(s)"
+        return TaskResult(
+            False,
+            f"mapa divergiu: {len(changed)} diferença(s)",
+            details=details,
+            exit_code=2,
+            status="stale",
+            hint="Rode `code:skeleton` para atualizar o mapa.",
+        )
+    return TaskResult(True, "mapa em dia", details="Nenhuma divergência encontrada.")
+
+
 def handle(ctx, params):
     repo = legacy_repo(ctx)
     if not os.path.isdir(repo):
@@ -701,6 +819,9 @@ def handle(ctx, params):
 
     exclude = config_excludes(ctx.config, params.get("exclude"))
     full = as_bool(params.get("full"))
+    if as_bool(params.get("check")):
+        return _check(ctx, repo, profile, exclude, full)
+    hash_mode = str(((ctx.config or {}).get("refresh") or {}).get("mode") or "").lower() == "hash"
     target = project_path(ctx)
     previous = {} if full else _load_previous(target)
     # Versão antiga = parser antigo: o cache não vale (símbolos podem estar errados).
@@ -724,17 +845,19 @@ def handle(ctx, params):
             continue
 
         cached = previous_files.get(relative_path)
-        if (
-            cached
-            and cached.get("mtime") == mtime
-            and cached.get("size") == size
-            and size <= MAX_PARSE_BYTES
-        ):
+        unchanged = bool(cached and cached.get("size") == size)
+        if unchanged and size <= MAX_PARSE_BYTES:
+            if hash_mode:
+                expected = cached.get("hash") or ""
+                unchanged = bool(expected) and expected == manifest.hash_file(path)
+            else:
+                unchanged = cached.get("mtime") == mtime
+        if unchanged and cached and size <= MAX_PARSE_BYTES:
             files_index[relative_path] = cached
             reused += 1
             continue
 
-        files_index[relative_path] = _entry(path, repo, profile)
+        files_index[relative_path] = _entry(path, repo, profile, digest=hash_mode)
 
     tables: dict[str, list[str]] = {}
     for relative_path, entry in files_index.items():
@@ -788,9 +911,21 @@ def handle(ctx, params):
     )
 
     map_md = os.path.join(skeleton_dir(ctx), "MAP.md")
+    hubs = as_bool(skeleton_cfg.get("hubs"), True)
+    hubs_max = max(as_int(skeleton_cfg.get("hubs_max"), 8), 1)
     part_paths: list[str] = []
     if split_map:
-        full_map = _render_map(files_index, tables, generated_at, recent, top=None)
+        full_map = _render_map(
+            files_index,
+            tables,
+            generated_at,
+            recent,
+            top=None,
+            repo=repo,
+            profile=profile,
+            hubs=hubs,
+            hubs_max=hubs_max,
+        )
         if len(full_map) <= part_budget:
             _clear_map_parts(ctx)
             map_text = full_map
@@ -803,7 +938,16 @@ def handle(ctx, params):
     else:
         _clear_map_parts(ctx)
         map_text = _fit_text(
-            _render_map(files_index, tables, generated_at, recent),
+            _render_map(
+                files_index,
+                tables,
+                generated_at,
+                recent,
+                repo=repo,
+                profile=profile,
+                hubs=hubs,
+                hubs_max=hubs_max,
+            ),
             MAP_BUDGET,
             "Use `code:skeleton level=dir path=<diretório>` para um diretório específico.",
         )
@@ -931,7 +1075,16 @@ register(
         intent="read",
         description="Gera o esqueleto do código (símbolos, tabelas, imports) sem copiar fontes",
         required=[],
-        optional=["full", "level", "path", "exclude", "split_map", "map_part_chars", "part"],
+        optional=[
+            "full",
+            "level",
+            "path",
+            "exclude",
+            "split_map",
+            "map_part_chars",
+            "part",
+            "check",
+        ],
         handler=handle,
     )
 )

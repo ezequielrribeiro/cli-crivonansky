@@ -571,9 +571,35 @@ No overlay, para o agente chamar ferramentas de primeira classe
         "command": "/mapper run code:skeleton",
         "params": {
           "project": "str", "full": "bool", "level": "str", "path": "str",
-          "part": "int"
+          "part": "int", "check": "bool"
         },
         "description": "Regenera/consulta o esqueleto do código"
+      },
+      "map_recall": {
+        "command": "/mapper run code:recall",
+        "params": {
+          "project": "str", "query": "str", "limit": "int", "path": "str",
+          "min_score": "int", "json": "bool"
+        },
+        "required": ["query"],
+        "description": "Resolve uma pergunta em linguagem natural para uma âncora"
+      },
+      "map_callers": {
+        "command": "/mapper run code:callers",
+        "params": {
+          "project": "str", "name": "str", "depth": "int",
+          "max_symbols": "int", "json": "bool"
+        },
+        "required": ["name"],
+        "description": "Quem chama um símbolo (BFS sob demanda)"
+      },
+      "map_blast": {
+        "command": "/mapper run code:blast",
+        "params": {
+          "project": "str", "base": "str", "format": "str", "depth": "int",
+          "json": "bool"
+        },
+        "description": "Blast radius de um diff git"
       }
     }
   }

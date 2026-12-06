@@ -1,11 +1,12 @@
 """Servidor MCP (stdio) nativo do Crivonansky.
 
 Fala JSON-RPC 2.0 / MCP em stdin/stdout (uma mensagem JSON por linha) e expõe
-**todos** os comandos do CLI por três ferramentas genéricas:
+os comandos do CLI. O modo **lite** (padrão) traz ``help`` e ``execute``; o modo
+**full** acrescenta ``commands`` e atalhos:
 
-* ``crivonansky_commands`` — catálogo de packs, subcomandos, ações e opções;
 * ``crivonansky_help``     — ajuda detalhada de um comando;
-* ``crivonansky_execute``  — executa uma linha de comando do CLI.
+* ``crivonansky_execute``  — executa uma linha de comando do CLI;
+* ``crivonansky_commands`` — catálogo (somente ``--full``).
 
 As restrições são globais (seção ``mcp`` do ``crivonansky.json``): intents
 ``read``/``write``/``destructive``/``denied``, ``allow_write``,
@@ -20,9 +21,7 @@ Configuração no OpenCode (``.opencode/opencode.jsonc``)::
         "servers": {
           "crivonansky": {
             "type": "local",
-            "command": ["C:/projetos/cli-crivonansky/.venv/Scripts/python.exe",
-                        "C:/projetos/cli-crivonansky/mcp_server.py"],
-            "cwd": "C:/projetos/cli-crivonansky"
+            "command": ["C:/Users/<voce>/.local/bin/crivonansky-mcp.exe", "--lite"]
           }
         }
       }
@@ -47,8 +46,10 @@ from crivonansky.mcp import catalog, policy, runner
 from crivonansky.parser import CommandParser
 
 SERVER_NAME = "crivonansky"
-SERVER_VERSION = "2.0.0"
+SERVER_VERSION = "2.1.0"
 PROTOCOL_VERSION = "2025-06-18"
+# "lite" expõe execute/help; "full" acrescenta o catálogo commands.
+ACTIVE_MODE = "lite"
 
 DEBUG = os.environ.get("CRIVONANSKY_MCP_DEBUG", "").strip().lower() in {
     "1",
@@ -59,12 +60,13 @@ DEBUG = os.environ.get("CRIVONANSKY_MCP_DEBUG", "").strip().lower() in {
 
 INSTRUCTIONS = """O servidor `crivonansky` expõe a CLI do Crivonansky.
 
-Ferramentas:
-1. `crivonansky_commands` — lista todos os comandos, subcomandos, opções e o
-   intent efetivo (read/write/destructive/denied).
-2. `crivonansky_help` — ajuda de um comando (ex.: `/docker env list`).
-3. `crivonansky_execute` — executa uma linha (`/mapper run code:search --pattern=x`)
+Modo lite (padrão):
+1. `crivonansky_help` — ajuda de um comando (ex.: `/docker env list`).
+2. `crivonansky_execute` — executa uma linha (`/mapper run code:search --pattern=x`)
    ou a forma estruturada `{command, args, params, yes, dry_run, timeout}`.
+
+Modo full acrescenta `crivonansky_commands` (catálogo completo). Para economizar
+contexto, use `commands` com `summary=true`.
 
 Leituras rodam direto. Escritas dependem de `mcp.allow_write`; comandos
 destrutivos de `mcp.allow_destructive`; `denied` nunca executam. A saída pode
@@ -80,7 +82,12 @@ _TOOL_SPECS = (
         ),
         "inputSchema": {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "summary": {
+                    "type": "boolean",
+                    "description": "Uma linha por comando, sem subcomandos (economiza tokens).",
+                }
+            },
             "additionalProperties": False,
         },
     },
@@ -221,7 +228,9 @@ def _loose_commands() -> list[tuple[str, object]]:
 # ---------------------------------------------------------------------------
 # Tools
 # ---------------------------------------------------------------------------
-def tool_commands(_arguments: dict) -> tuple[str, bool]:
+def tool_commands(arguments: dict | None = None) -> tuple[str, bool]:
+    arguments = arguments or {}
+    summary = bool(arguments.get("summary"))
     config = _config()
     lines = ["Comandos do Crivonansky:", ""]
     count = 0
@@ -231,11 +240,12 @@ def tool_commands(_arguments: dict) -> tuple[str, bool]:
         lines.append(
             f"## {entry['command']} [{entry['intent']}] — {entry['description']}{note}"
         )
-        for sub in entry["subcommands"]:
-            usage = (sub.get("usage") or [f"/{entry['command']} {sub['name']}"])[0]
-            suffix = f" — {sub['description']}" if sub["description"] else ""
-            lines.append(f"- `{usage}` [{sub['intent']}]{suffix}")
-        lines.append("")
+        if not summary:
+            for sub in entry["subcommands"]:
+                usage = (sub.get("usage") or [f"/{entry['command']} {sub['name']}"])[0]
+                suffix = f" — {sub['description']}" if sub["description"] else ""
+                lines.append(f"- `{usage}` [{sub['intent']}]{suffix}")
+            lines.append("")
 
     for name, command in _loose_commands():
         count += 1
@@ -549,24 +559,35 @@ def _shortcut_defs(config: dict) -> list[tuple[str, dict, callable]]:
     return defs
 
 
-def _tools(config: dict | None = None) -> list[dict]:
+def _tools(config: dict | None = None, mode: str | None = None) -> list[dict]:
     config = _config() if config is None else config
+    active = mode or "full"
+    specs = [
+        spec
+        for spec in _TOOL_SPECS
+        if active == "full" or spec["name"] != "commands"
+    ]
     tools = [
         {"name": f"crivonansky_{spec['name']}", **{k: v for k, v in spec.items() if k != "name"}}
-        for spec in _TOOL_SPECS
+        for spec in specs
     ]
-    tools.extend(schema for _name, schema, _handler in _shortcut_defs(config))
+    if active == "full":
+        tools.extend(schema for _name, schema, _handler in _shortcut_defs(config))
     return tools
 
 
-def _handlers(config: dict | None = None) -> dict:
+def _handlers(config: dict | None = None, mode: str | None = None) -> dict:
+    active = mode or "full"
     base = {
-        "crivonansky_commands": tool_commands,
         "crivonansky_help": tool_help,
         "crivonansky_execute": tool_execute,
     }
-    for name, _schema, handler in _shortcut_defs(_config() if config is None else config):
-        base[name] = handler
+    if active == "full":
+        base["crivonansky_commands"] = tool_commands
+        for name, _schema, handler in _shortcut_defs(
+            _config() if config is None else config
+        ):
+            base[name] = handler
     return base
 
 
@@ -618,12 +639,14 @@ def handle(message) -> list[dict]:
     if method == "ping":
         return [] if is_notification else [_response(message_id, {})]
     if method in ("tools/list", "tools/listChanged"):
-        return [] if is_notification else [_response(message_id, {"tools": _tools(config)})]
+        return [] if is_notification else [
+            _response(message_id, {"tools": _tools(config, ACTIVE_MODE)})
+        ]
     if method == "tools/call":
         params = message.get("params") or {}
         name = params.get("name")
         arguments = params.get("arguments") or {}
-        handler = _handlers(config).get(name)
+        handler = _handlers(config, ACTIVE_MODE).get(name)
         if handler is None:
             return [_error(message_id, -32602, f"ferramenta desconhecida: {name}")]
         try:
@@ -680,12 +703,26 @@ def serve() -> None:
 def selftest() -> int:
     """Imprime o handshake e as ferramentas (para testar sem um cliente MCP)."""
     print(json.dumps(_initialize({"id": 1, "params": {}}), ensure_ascii=False, indent=2))
-    print(json.dumps(_response(2, {"tools": _tools()}), ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            _response(2, {"tools": _tools(mode=ACTIVE_MODE)}),
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
+    global ACTIVE_MODE
     argv = list(sys.argv[1:] if argv is None else argv)
+    if "--full" in argv:
+        ACTIVE_MODE = "full"
+    elif "--lite" in argv:
+        ACTIVE_MODE = "lite"
+    env_mode = os.environ.get("CRIVONANSKY_MCP_MODE", "").strip().lower()
+    if env_mode in ("lite", "full") and "--full" not in argv and "--lite" not in argv:
+        ACTIVE_MODE = env_mode
     if "--selftest" in argv:
         return selftest()
     try:

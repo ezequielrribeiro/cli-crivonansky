@@ -91,23 +91,16 @@ def _requirement_name(line: str) -> str:
     return line.strip().lower()
 
 
-def test_portable_requirements_cobrem_nucleo_e_mapper():
-    from crivonansky.bootstrap.deps import BASE_REQUIREMENTS
-
-    text = (ROOT / "requirements-portable.txt").read_text(encoding="utf-8")
-    names = {
-        _requirement_name(line)
-        for line in text.splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    }
-
-    for requirement in BASE_REQUIREMENTS:
-        assert _requirement_name(requirement) in names, requirement
-    assert {"sqlglot", "pyperclip"} <= names
+def test_skill_esta_no_pacote():
+    base = ROOT / "src" / "crivonansky" / "skills" / "crivonansky"
+    assert (base / "SKILL.md").is_file()
+    assert (base / "references" / "plugin-development.md").is_file()
+    assert (base / "scripts" / "discover.py").is_file()
+    assert (base / "assets" / "pack-template" / "crivonansky-pack.json").is_file()
 
 
-def test_artefatos_da_portatil_existem():
-    assert (ROOT / "mcp_server.py").is_file()
-    assert (ROOT / "requirements-portable.txt").is_file()
-    assert (ROOT / "scripts" / "setup_portable.ps1").is_file()
+def test_installer_e_entry_point_mcp():
+    assert (ROOT / "install.ps1").is_file()
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert data["project"]["scripts"]["crivonansky-mcp"] == "crivonansky.mcp.server:main"
 

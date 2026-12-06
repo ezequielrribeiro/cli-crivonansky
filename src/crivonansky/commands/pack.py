@@ -22,8 +22,8 @@ PACK = PackManifest(
             options=(
                 Option("ref", required=True, metavar="ref"),
                 Option("force", type="bool", help="reinstala por cima"),
-                Option("no-deps", type="bool", help="pip install --no-deps"),
-                Option("offline", type="bool", help="pip install --no-index"),
+                Option("no-deps", type="bool", help="uv pip install --no-deps"),
+                Option("offline", type="bool", help="uv pip install --offline"),
             ),
         ),
         "remove": SubCommand(

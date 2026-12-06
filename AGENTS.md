@@ -5,10 +5,10 @@
 - Entry: `python -m crivonansky` (`src/crivonansky/cli/run.py`) — bootstrap do runtime, registry, context, loader e executor (via `src/crivonansky/factory.py:build_executor()`), e então a TUI.
 - REST API entry: `api_server.py` — FastAPI server exposing command execution over HTTP. Run via `python api_server.py` (or `.\api.ps1` which activates `.venv` first). Options: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload`.
 - Run: `python -m crivonansky` (ou `.\run.ps1`: ativa `.venv`, exporta `PYTHONPATH=src`/`CRIVONANSKY_PACKS` e roda `migrate` antes do comando).
-- Primeira execução: `crivonansky/bootstrap/` garante as dependências base (venv em `state/runtime/venv`, marker com hash de versão/deps, lock e rename atômico) e re-executa. `--no-bootstrap` / `CRIVONANSKY_NO_BOOTSTRAP=1` desligam; `CRIVONANSKY_WHEELHOUSE` instala offline.
-- Launchers: `crivonansky.cmd`, `crivonansky.ps1` e o stub `Crivonansky.exe` (`scripts/build_exe.ps1`, PyInstaller): só localizam o Python e delegam para `python -m crivonansky`.
-- Diagnóstico: `python -m crivonansky doctor [--json]` (python, state dir, config, packs, runtime e deps base).
-- Dependencies: `pip install -e ".[dev]"` (dev/testes; Python 3.10+). Cada pack declara as próprias deps no respectivo `packs/<nome>/pyproject.toml`; o núcleo instala só as base (textual, rich, fastapi...).
+- Instalação/atualização: `install.ps1` (raiz) instala uv, provisiona Python 3.12, roda `uv tool install` do wheel, instala os `.crivopack`, deixa `crivonansky` no PATH e integra skill + MCP lite. `crivonansky update` usa `release.json` e, no Windows, delega a substituição a um helper destacado. Não há mais bootstrap de venv/pip.
+- Launchers de checkout: `crivonansky.cmd`/`crivonansky.ps1` usam o `.venv` do `uv sync` e delegam para `python -m crivonansky`. O `Crivonansky.exe` stub e o zip portátil foram removidos.
+- Diagnóstico: `crivonansky doctor [--json]` (python, uv, binários, state dir, config, packs e agentes).
+- Dependencies: `uv sync --extra dev` (dev/testes; Python 3.10+). Cada pack declara as próprias deps no respectivo `packs/<nome>/pyproject.toml`; o núcleo instala só as base (textual, rich, fastapi...).
 
 ## Architecture
 
@@ -23,9 +23,12 @@
 - **`src/crivonansky/paths.py`** — `state_dir()` (`CRIVONANSKY_HOME` ou platformdirs), `config_file()`, `example_file()`, `pack_state_dir()`, `packs_store_dir()`, `runtime_dir()`. O pacote instalado é read-only; escrita sempre no state dir.
 - **`src/crivonansky/api/`** — superfície pública para packs (`PackManifest`, `SubCommand`, `Option`, `Action`, `Args`, `paths`, `pack_python`, `pack_venv_dir`, `redact_*`, `result_block`, `proc`), estável dentro de `API_VERSION` (`src/crivonansky/version.py`).
 - **`src/crivonansky/migrate.py`** — migração única (`python -m crivonansky migrate`): config inicial, merge de overlay/config antigos e workspaces legados.
-- **`src/crivonansky/bootstrap/`** — runtime da primeira execução: `deps.py` (deps base + checagem) e `runtime.py` (venv, lock, marker, install atômico e re-exec).
-- **`src/crivonansky/doctor.py`** — diagnóstico do núcleo (`python -m crivonansky doctor`).
-- **`src/crivonansky/_launcher.py`** — entry point do stub PyInstaller (`Crivonansky.exe`).
+- **`src/crivonansky/bootstrap/`** — verificação de Python/deps do runtime uv; não cria venv nem re-executa.
+- **`src/crivonansky/uv.py`** — fachada do uv (`tool install`, `python install`, `venv`, `pip`).
+- **`src/crivonansky/integration/`** — registro dos quatro agentes, instalação da skill e configuração do MCP (`setup`, `skill`, `mcp config`).
+- **`src/crivonansky/skills/`** — skill Agent Skills empacotada (SKILL.md, references, scripts e pack-template).
+- **`src/crivonansky/update.py`** — `crivonansky update` (`release.json`, download, hash, rollback).
+- **`src/crivonansky/doctor.py`** — diagnóstico do núcleo (`crivonansky doctor`).
 
 ## Commands
 
@@ -39,14 +42,14 @@
 | `/web` | `packs/web/src/crivonansky_pack_web/pack.py` | Páginas web em Markdown: `convert --site <url>` e `capture start\|capture\|stop`. Handlers em `handlers/` |
 | `/dev` | `packs/dev/src/crivonansky_pack_dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e ciclo de vida de pack (`plugin` gera o pacote, `pack` gera o `.crivopack`, `venv` prepara o runtime isolado) |
 | `/llm` | `packs/llm/src/crivonansky_pack_llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
-| `/mapper` | `packs/mapper/src/crivonansky_pack_mapper/pack.py` | Pack único de **mapeamento** (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `crivonansky_pack_mapper/{,core/}` |
+| `/mapper` | `packs/mapper/src/crivonansky_pack_mapper/pack.py` | Pack único de **mapeamento** (`code:*` com recall/callers/blast/notes, `db:*`, `context:pack`, `knowledge:verify|evals`, `audit:*`, `graph:stats|viz`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `crivonansky_pack_mapper/{,core/}` |
 | `/rag` | `packs/rag/src/crivonansky_pack_rag/pack.py` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` e `ask`. Biblioteca em `crivonansky_pack_rag/core/` |
 | `/watcher` | `packs/watcher/src/crivonansky_pack_watcher/pack.py` | Observadores genéricos: `list`, `clip` (`start\|stop\|status`), `folder` (`start\|stop\|status`) e `run`. Executa blocos `crivonansky` com a política global do MCP. Biblioteca em `crivonansky_pack_watcher/core/` |
 
 ## Mapper plugin (`/mapper`)
 
 The mapper keeps its code under `packs/mapper/src/crivonansky_pack_mapper/`; o
-runtime (`.venv`, `vendor`) fica em `state/packs/mapper/` e os dados
+runtime (`venv`, `vendor`) fica em `state/packs/mapper/` e os dados
 (`workspace/` com `mapper.yaml`, `knowledge/`, `runs/`) em `state/workspace/mapper/`.
 A fixture versionada fica em `fixture/exemplo-locadora/` dentro do pacote. O ponto
 de entrada é
@@ -68,8 +71,8 @@ Code navigation is **JIT** (`code:search`/`read`/`outline`/`symbol` over a light
 | `crivonansky_pack_mapper/core/cli.py` | Fachada de compatibilidade: `execute()` delega ao `PackCommand` |
 | `crivonansky_pack_mapper/core/packs.py` | Descoberta via `crivonansky.plugins.discover_packs()` e mapa `tarefa -> dono` |
 | `crivonansky_pack_mapper/ops.py` | `install`, `prepare`, `config` (fixture via `/dev run --task fixture_setup` e `/docker env`) |
-| `crivonansky_pack_mapper/install.ps1` | Cria o venv em `state/packs/mapper/.venv` com o `requirements.txt` do pack, prepara `state/workspace/mapper` e grava a seção `mapper` no `crivonansky.local.json` |
-| `crivonansky_pack_mapper/core/bootstrap.py` | Checks PyYAML/pyperclip/sqlglot in the current interpreter and returns a pip hint; **never** mutates `sys.path` |
+| `crivonansky_pack_mapper/install.ps1` | Cria o venv em `state/packs/mapper/venv` com `uv`, instala o `requirements.txt`, prepara `state/workspace/mapper` e grava a seção `mapper` no `crivonansky.local.json` |
+| `crivonansky_pack_mapper/core/bootstrap.py` | Checks PyYAML/pyperclip/sqlglot in the current interpreter and returns a uv hint; **never** mutates `sys.path` |
 | `crivonansky_pack_mapper/core/config.py` | Loads the `mapper:` section of `crivonansky.json` (precedence: `--config` → `MAPPER_CONFIG`/`HARNESS_CONFIG` → `crivonansky.json` → legacy `workspace/mapper.yaml`/`harness.yaml`) and resolves relative paths |
 | `crivonansky_pack_mapper/core/engine.py`, `formatter.py`, `sinks.py` | Execução direta das tarefas (sem contrato de blocos), envelope de resultado e sinks |
 | `crivonansky_pack_mapper/core/task_types.py` | `TaskResult`/`TaskContext`/`TaskSpec` (nunca nomear de `types.py`) |
@@ -79,8 +82,11 @@ Code navigation is **JIT** (`code:search`/`read`/`outline`/`symbol` over a light
 | `crivonansky_pack_mapper/astsym.py` | Símbolos (ast-grep + fallback regex/chaves) para o esqueleto e o `db:links` |
 | `src/crivonansky/security/redact.py` | Sanitização de saída (LGPD/segredos); `crivonansky_pack_mapper/core/redact.py` é só um reexport de compatibilidade |
 | `crivonansky_pack_mapper/asking.py` | Montagem do `ask`: mapa e orçamento de tokens |
-| `crivonansky_pack_mapper/tasks/` | Catálogo do pack de mapeamento (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`, `env:check`, `prompt`) |
-| `crivonansky_pack_mapper/manifest.py` | Manifesto de frescor (`knowledge/manifest.json`) e `knowledge:verify` |
+| `crivonansky_pack_mapper/tasks/` | Catálogo do pack de mapeamento (`code:*`, `db:*`, `context:pack`, `knowledge:verify|evals`, `audit:*`, `graph:stats|viz`, `env:check`, `prompt`) |
+| `crivonansky_pack_mapper/manifest.py` | Manifesto de frescor (`knowledge/manifest.json`), `knowledge:verify` e status por arquivo |
+| `crivonansky_pack_mapper/notes.py` | Notas Markdown (`notes.path`, frontmatter `touches`) consumidas pelo brief |
+| `crivonansky_pack_mapper/metrics.py` | Métricas opt-in (`metrics.enabled`) em `runs/metrics/`, com redact |
+| `crivonansky_pack_mapper/refresh.py` | Refresh opt-in (`--refresh`, `refresh.mode=stat|hash`) |
 | `crivonansky_pack_mapper/graphdb.py` | Store SQLite (`graph.sqlite`), cache incremental e consultas de impacto |
 | `crivonansky_pack_mapper/briefing.py` | Montagem do `code:brief` (âncora, impacto, budget, omissões) |
 | `crivonansky_pack_mapper/audit.py` | Ledger de remoção/migração e verificação fail-closed |
@@ -153,7 +159,7 @@ Notes:
   wheel) e em `crivonansky_pack_mapper/requirements.txt`. As tarefas rodam **dentro**
   do processo do CLI, então o `/mapper install` instala os requirements no
   `HostPython` (o `sys.executable` do CLI) além de manter
-  `state/packs/mapper/.venv` para `tools.python`/diagnóstico.
+  `state/packs/mapper/venv` para `tools.python`/diagnóstico.
   `bootstrap.ensure_deps()` only checks — it never inserts site-packages into `sys.path`.
   `tasks/db.py` e `tasks/links.py` importam `sqlglot` de forma tolerante: `code:*`
   funciona sem ele; `db:snapshot`/`db:query` respondem `unavailable` e `db:links`
@@ -167,32 +173,33 @@ Notes:
   `MAPPER_PROGRESS=off|log|stderr|auto` controls the channel. The TUI runs commands in a
   worker so it stays responsive.
 - `run.ps1` forwards `@args` to `python -m crivonansky`, so `.\run.ps1 mapper ...` works.
-- Mapper tests: `python -m pytest tests/mapper -q` (host venv or the plugin `.venv`).
+- Mapper tests: `uv run python -m pytest tests/mapper -q` (ou o venv do plugin).
 - Full reference: `crivonansky_pack_mapper/README.md`.
 
-### Integração MCP/portátil
+### Integração MCP/instalação
 
 - **Este repositório é o projeto `cli-crivonansky`** em `.crivonansky.json`.
   Ao navegar/alterar o código, use as skills `crivonansky` (protocolo geral) e
   `mapper` (navegação) + MCP `crivonansky` (`map_brief`/`map_verify` antes;
   `map_index` depois de editar).
 - A skill de protocolo é versionada em `.opencode/skills/crivonansky/SKILL.md`
-  (com `scripts/discover.ps1`). Ela descobre raiz/Python/config em runtime — não
-  grave caminho de máquina no arquivo — e cobre início do MCP, cadastro de
-  projeto no mapper e política de escrita. Use `@crivonansky` no OpenCode.
-- `mcp_server.py` (raiz) insere `src/` no `sys.path` **e** exporta
-  `PYTHONPATH`/`CRIVONANSKY_PACKS` no ambiente, para os subprocessos do CLI. O
-  servidor sobe sem as deps base porque `packs/dispatch.py` importa `rich` sob
-  demanda (`_escape`).
+  (com `scripts/discover.py`). Ela descobre raiz/Python/config em runtime — não
+  grave caminho de máquina no arquivo — instrui **MCP lite primeiro** e CLI como
+  fallback, cobre cadastro de projeto no mapper e política de escrita. A fonte canônica fica em
+  `src/crivonansky/skills/crivonansky`; `.opencode/skills/crivonansky` é a cópia
+  usada no checkout.
+- `mcp_server.py` (raiz) é shim de desenvolvimento; o entry point instalado é
+  `crivonansky-mcp` (`crivonansky.mcp.server:main`). O MCP lite é o padrão
+  (`execute` + `help`); `--full` acrescenta `commands`.
 - `config_template` grava o workspace padrão em
   `paths.pack_state_dir("mapper")` (`%LOCALAPPDATA%\crivonansky\workspace\mapper`),
   nunca dentro do pacote. `--workspace` sobrescreve.
 - `hooks.py` exporta `PYTHONPATH`/`CRIVONANSKY_PACKS`, define
   `CRIVONANSKY_NO_CLIPBOARD=1` e passa `--no-clipboard` no script gerado.
-- A distribuição portátil traz `mcp_server.py`, `requirements-portable.txt` e
-  `setup.ps1`; o `setup.ps1` cria `.venv` e o `crivonansky.cmd`/`Crivonansky.exe`
-  passam a usá-lo. `tests/test_mcp_portability.py` guarda o shim e o import sem
-  Rich; `tests/mapper/test_optional_sqlglot.py` guarda o modo sem sqlglot.
+- A distribuição oficial é wheel + `.crivopack` + `install.ps1` + `release.json`.
+  O zip portátil e o `Crivonansky.exe` stub foram removidos.
+  `tests/test_mcp_portability.py` guarda o shim de dev e o import sem Rich;
+  `tests/mapper/test_optional_sqlglot.py` guarda o modo sem sqlglot.
 
 ## RAG plugin (`/rag`)
 
@@ -293,7 +300,7 @@ FastAPI server that executes CLI commands over HTTP.
 
 `POST /execute` response: `{success, output, data, error}`. Uses `shlex` via `CommandExecutor`, identical to the TUI. Status codes: **400** empty command, **404** unknown command, **408** timeout, **200** otherwise (with `success` flag). `timeout` (seconds) is optional for blocking commands (`/dev run --task default --watch`, `/web capture`).
 
-Each request builds a **fresh** executor via `src/crivonansky/bootstrap.py:build_executor()` — state isolation between requests (avoids races in `executor.last_result` and per-command instance state). `importlib` caches modules, so reload cost is low.
+Each request builds a **fresh** executor via `src/crivonansky/factory.py:build_executor()` — state isolation between requests (avoids races in `executor.last_result` and per-command instance state). `importlib` caches modules, so reload cost is low.
 
 ## Task Runner (`src/crivonansky/run/`)
 
@@ -386,12 +393,12 @@ def rebuild():
 
 ## Testing
 
-- Run the automated tests with `.venv\Scripts\python.exe -m pytest tests -q` (instale com `pip install -e ".[dev]"`).
+- Run the automated tests with `uv run python -m pytest tests -q` (ou `.venv\Scripts\python.exe -m pytest tests -q`).
 - Packs have dedicated coverage: `tests/test_packs_dispatch.py`, `tests/test_packs_config.py`, `tests/test_packs_commands.py`, `tests/test_packs_docker_db.py`, `tests/test_packs_desktop.py` and `tests/test_packs_rag.py`.
 - Distribuição/plugins: `tests/test_packaging.py`, `tests/test_paths.py`, `tests/test_api_surface.py`, `tests/test_no_legacy_imports.py`, `tests/test_migrate.py`, `tests/test_runtime_bootstrap.py`, `tests/test_doctor.py`, `tests/test_plugins_schema.py`, `tests/test_plugins_discovery.py` e `tests/test_pack_command.py`.
 - TUI tests (`tests/test_tui.py`) run headless via `App.run_test` inside `asyncio.run` (no `pytest-asyncio` dependency) and cover wrapping, reflow, search, history and status.
 - Validation is manual: `python -m crivonansky` (ou `.\run.ps1`) e digite os comandos.
-- Release: `python scripts/release.py [--clean] [--exe] [--portable]` gera sdist/wheel do núcleo, **somente** `.crivopack` dos packs (packs não vão para pip), `Crivonansky.exe`, `crivonansky-<ver>-portable.zip` e `SHA256SUMS` em `dist/`; `.github/workflows/release.yml` publica em tags `v*`. Guia do usuário em `docs/instalacao.md`.
+- Release: `uv run python scripts/release.py --clean` gera wheel/sdist do núcleo, **somente** `.crivopack` dos packs, `install.ps1`, `release.json` e `SHA256SUMS` em `dist/`; `.github/workflows/release.yml` publica em tags `v*`. Guia do usuário em `docs/instalacao.md`.
 - Syntax check: `.venv\Scripts\python.exe -m py_compile <file>`.
 
 ## Config files

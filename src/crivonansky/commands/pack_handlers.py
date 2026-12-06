@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
-import subprocess
+import stat
 import sys
 import zipfile
 from pathlib import Path
 
-from crivonansky import paths
+from crivonansky import paths, uv
 from crivonansky.bootstrap.runtime import BootstrapError
 from crivonansky.packs import runtime as pack_runtime
 from crivonansky.plugins import (
@@ -83,11 +84,23 @@ def _purge_modules(package: str) -> None:
     importlib.invalidate_caches()
 
 
+def _rmtree(path: Path) -> None:
+    """Remove árvores com arquivos read-only (comum em ``vendor/.git`` no Windows)."""
+    def onerror(func, value, _exc):
+        try:
+            os.chmod(value, stat.S_IWRITE)
+            func(value)
+        except OSError:
+            raise
+
+    shutil.rmtree(path, onerror=onerror)
+
+
 def _replace_dir(dest: Path, *, force: bool, writer) -> None:
     if dest.exists():
         if not force:
             raise PackMetaError(f"/{dest.name} já instalado; use --force")
-        shutil.rmtree(dest)
+        _rmtree(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(f"{dest.name}.tmp")
     shutil.rmtree(tmp, ignore_errors=True)
@@ -173,26 +186,22 @@ def _install_source(src: Path, *, force: bool) -> PackEntry:
     return _confirm(meta.command)
 
 
-def _pip_install(ref: str, *, no_deps: bool, offline: bool) -> PackEntry:
+def _uv_install(ref: str, *, no_deps: bool, offline: bool) -> PackEntry:
     before = {entry.command for entry in discover_packs()}
-    command = [sys.executable, "-m", "pip", "install", "--upgrade"]
-    if no_deps:
-        command.append("--no-deps")
-    if offline:
-        command.append("--no-index")
-    command.append(ref)
-
-    process = subprocess.run(
-        command, capture_output=True, text=True, encoding="utf-8", errors="replace"
-    )
-    if process.returncode != 0:
-        detail = (process.stderr or process.stdout or "pip falhou").strip()
-        raise PackMetaError(detail[-800:])
+    try:
+        uv.pip_install(
+            sys.executable,
+            [ref],
+            offline=offline,
+            no_deps=no_deps,
+        )
+    except uv.UvError as exc:
+        raise PackMetaError(str(exc)[-800:]) from exc
 
     importlib_invalidate()
     new = [entry for entry in discover_packs() if entry.command not in before]
     if not new:
-        raise PackMetaError("pip instalou, mas nenhum pack novo foi descoberto")
+        raise PackMetaError("uv instalou, mas nenhum pack novo foi descoberto")
     return new[0]
 
 
@@ -211,9 +220,9 @@ def _install_ref(
     if path.is_dir() and (path / "crivonansky-pack.json").is_file():
         return _install_source(path, force=force)
     if path.is_file() and path.suffix in (".whl", ".tar.gz"):
-        return _pip_install(str(path), no_deps=no_deps, offline=offline)
+        return _uv_install(str(path), no_deps=no_deps, offline=offline)
     if ref.startswith(("git+", "http://", "https://")):
-        return _pip_install(ref, no_deps=no_deps, offline=offline)
+        return _uv_install(ref, no_deps=no_deps, offline=offline)
     raise PackMetaError(f"referência não reconhecida: {ref}")
 
 
@@ -296,22 +305,15 @@ def remove(pack, parsed):
     entry = entries[0]
     try:
         if entry.origin == _STORE:
-            shutil.rmtree(Path(entry.source))
+            _rmtree(Path(entry.source))
         elif entry.origin == _ENTRYPOINT:
             dist = (entry.source or "").split("==")[0]
             if not dist:
                 raise PackMetaError(f"não sei qual dist desinstalar para /{name}")
-            process = subprocess.run(
-                [sys.executable, "-m", "pip", "uninstall", "-y", dist],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-            )
-            if process.returncode != 0:
-                raise PackMetaError(
-                    (process.stderr or process.stdout or "pip falhou").strip()[-800:]
-                )
+            try:
+                uv.pip_uninstall(sys.executable, dist)
+            except uv.UvError as exc:
+                raise PackMetaError(str(exc)[-800:]) from exc
         else:
             raise PackMetaError(
                 f"/{name} é {entry.origin} e não pode ser removido por /pack"

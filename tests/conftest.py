@@ -7,12 +7,17 @@ mesmo caminho do store, sem precisar instalar wheel.
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKS = ROOT / "packs"
 
 os.environ.setdefault("CRIVONANSKY_PACKS", str(PACKS))
+# Isola o store real do usuário: a suíte descobre apenas os packs do repo.
+os.environ.setdefault(
+    "CRIVONANSKY_HOME", tempfile.mkdtemp(prefix="crivonansky-tests-")
+)
 
 if PACKS.is_dir():
     for item in sorted(PACKS.iterdir()):

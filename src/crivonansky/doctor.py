@@ -1,16 +1,15 @@
-"""Diagnóstico do núcleo: Python, state dir, config, packs e runtime."""
+"""Diagnóstico do núcleo: Python, uv, state dir, config, packs e runtime."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
-from crivonansky import paths, version
+from crivonansky import paths, uv, version
 from crivonansky.bootstrap.deps import missing_modules
-from crivonansky.bootstrap.runtime import MIN_PYTHON, runtime_status
+from crivonansky.bootstrap.runtime import MIN_PYTHON
 
 
 def _check(checks: list[dict], status: str, label: str, detail: str = "") -> None:
@@ -31,6 +30,26 @@ def run(argv: list[str] | None = None) -> int:
         "python",
         sys.version.split()[0]
         + ("" if python_ok else f" (exige {MIN_PYTHON[0]}.{MIN_PYTHON[1]}+)"),
+    )
+
+    uv_info = uv.doctor_info()
+    _check(
+        checks,
+        "ok" if uv_info["available"] else "warn",
+        "uv",
+        uv_info["version"] or "ausente (rode install.ps1 ou instale o uv)",
+    )
+    _check(
+        checks,
+        "ok" if uv_info["cli"] else "warn",
+        "crivonansky",
+        uv_info["cli"] or "binário não encontrado no PATH",
+    )
+    _check(
+        checks,
+        "ok" if uv_info["mcp"] else "warn",
+        "crivonansky-mcp",
+        uv_info["mcp"] or "binário não encontrado no PATH",
     )
 
     state = paths.state_dir()
@@ -60,31 +79,27 @@ def run(argv: list[str] | None = None) -> int:
     except Exception as exc:  # noqa: BLE001 - diagnóstico nunca derruba
         _check(checks, "fail", "packs", str(exc))
 
-    status = runtime_status()
     missing = missing_modules()
-    if status["ready"]:
-        _check(checks, "ok", "runtime", f"venv pronto ({status['venv']})")
-    elif not missing:
-        _check(
-            checks,
-            "ok",
-            "runtime",
-            "dependências já disponíveis no interpretador atual",
-        )
-    else:
-        _check(
-            checks,
-            "warn",
-            "runtime",
-            f"venv será criado na primeira execução ({status['venv']})",
-        )
-
     _check(
         checks,
-        "ok" if not missing else "warn",
+        "ok" if not missing else "fail",
         "dependências base",
         "ok" if not missing else ", ".join(missing),
     )
+
+    try:
+        from crivonansky.integration.skills import installed_agents
+
+        agents = installed_agents()
+        _check(
+            checks,
+            "ok" if agents else "warn",
+            "agentes",
+            ", ".join(f"{item['id']}={item['path']}" for item in agents)
+            or "nenhuma skill instalada; rode: crivonansky setup",
+        )
+    except Exception as exc:  # noqa: BLE001
+        _check(checks, "warn", "agentes", str(exc))
 
     _check(checks, "ok", "versão", version.__version__)
 

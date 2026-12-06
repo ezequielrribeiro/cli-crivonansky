@@ -1,8 +1,8 @@
 """Fachada do servidor MCP nativo do Crivonansky.
 
-Shim de desenvolvimento **e da distribuição portátil**: o OpenCode aponta para
-este arquivo. O código vive em :mod:`crivonansky.mcp.server`; o entrypoint
-instalado é ``python -m crivonansky.mcp``.
+Shim de desenvolvimento. A distribuição instalada usa o entry point
+``crivonansky-mcp`` (``crivonansky.mcp.server:main``); o código vive em
+:mod:`crivonansky.mcp.server`.
 
 Além de inserir ``src/`` no ``sys.path``, exporta ``PYTHONPATH`` e
 ``CRIVONANSKY_PACKS`` no ambiente para que o subprocesso do CLI (``python -m

@@ -10,6 +10,21 @@ import pytest
 
 from crivonansky import paths
 from crivonansky.commands import pack_handlers as handlers
+
+
+def test_rmtree_handles_readonly_files(tmp_path):
+    import os
+    import stat
+
+    target = tmp_path / "vendor" / ".git" / "objects"
+    target.mkdir(parents=True)
+    file = target / "pack.idx"
+    file.write_text("x", encoding="utf-8")
+    os.chmod(file, stat.S_IREAD)
+
+    handlers._rmtree(tmp_path / "vendor")
+
+    assert not (tmp_path / "vendor").exists()
 from crivonansky.mcp.policy import classify
 from crivonansky.plugins import discover_packs
 

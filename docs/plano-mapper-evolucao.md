@@ -1,10 +1,10 @@
 # Mapper → evolução do `/mapper` (referência: Trail-Code)
 
-Status: **proposto**
-Branch: `dev`
+Status: **implementado (F0–F6)**
+Branch: `main` (implementação desenvolvida a partir de `dev@063766d`)
 Baseline: `dev@77cd3c5` (análise feita com o mapa em `main@524f5d7`)
 Referência: comparação `/mapper` × Trail-Code (`trailhq/Trail-Code`, antigo `nanonets/graft`)
-Escopo: plano de melhorias — **sem implementação nesta etapa**
+Escopo: plano de melhorias + implementação e testes
 
 ---
 
@@ -440,3 +440,24 @@ nada; F1 e F2 podem correr em paralelo depois da F0.
 | `trail init` hooks/statusline | fora da v1 (follow-up) |
 | MCP `trail_*` | atalhos `map_*` (já existe o padrão; adicionar os novos) |
 | SWE-bench/bench | F0 (evals + gold de blast) |
+
+---
+
+## 12. Status de implementação
+
+| Fase | Entrega | Onde |
+|---|---|---|
+| F0 | `knowledge:evals`, gold ≥ 20 casos + gold de blast, métricas opt-in | `evals.py`, `tasks/evals.py`, `metrics.py`, `tests/mapper/test_evals.py` |
+| F1 | `code:recall` + `code:brief --query` | `tasks/recall.py`, `briefing.py` |
+| F2 | `code:callers` (`in`, BFS) + `code:blast` (`git diff -U0`) | `tasks/jit.py`, `tasks/blast.py` |
+| F3a | `knowledge:verify --path`, spans `stale` no brief, `code:skeleton --check` | `manifest.py`, `briefing.py`, `skeleton.py` |
+| F3b | `--refresh` opt-in (`stat`/`hash`) e `MAPPER_NO_REFRESH` | `refresh.py` |
+| F4 | Notas Markdown + `touches` no brief + `code:notes` | `notes.py`, `tasks/notes.py` |
+| F5 | `code:search --group symbol --rank coupling` + hubs no `level=map` | `tasks/jit.py`, `skeleton.py` |
+| F6 | `graph:viz --export` e atalhos MCP `map_recall`/`map_callers`/`map_blast` | `tasks/viz.py`, docs |
+
+Baseline medido na fixture `exemplo-locadora` (18 casos válidos, 2 opcionais
+ignorados): `recall@5 = 1.0`, `first_correct@1 = 18/18`, baseline
+`recall@5 = 0.692` e `first_correct@1 = 6/18`. `pytest tests/mapper -q` verde
+(320 testes; suíte completa 669).
+

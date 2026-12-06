@@ -11,7 +11,7 @@ import importlib.util
 import sys
 
 DEFAULT_REQUIRED = ("sqlglot", "pyperclip")
-REQUIREMENTS = "requirements-mapper.txt"
+REQUIREMENTS = "requirements.txt"
 
 
 def _available(name: str) -> bool:
@@ -29,7 +29,7 @@ def hint(missing_names=None) -> str:
     names = ", ".join(missing_names or missing()) or "dependências do mapper"
     return (
         f"{names} não instaladas no interpretador atual ({sys.executable}). "
-        f"Rode `pip install -r {REQUIREMENTS}` ou `/mapper install`."
+        f"Rode `uv pip install --python {sys.executable} -r {REQUIREMENTS}` ou `/mapper install`."
     )
 
 

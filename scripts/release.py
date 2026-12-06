@@ -1,7 +1,7 @@
-"""Monta a release: núcleo, .crivopack dos packs, exe opcional e SHA256SUMS.
+"""Monta a release: núcleo (wheel/sdist), packs, instalador e release.json.
 
-Os packs NÃO são distribuídos em pip: o único formato publicado é o ``.crivopack``
-(instalado por ``/pack install``, sem pip). O núcleo continua com wheel + sdist.
+Os packs NÃO são distribuídos em pip: o único formato publicado é o
+``.crivopack``. O núcleo é instalado por ``uv tool install`` a partir do wheel.
 """
 
 from __future__ import annotations
@@ -9,11 +9,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import sys
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +21,7 @@ from crivonansky.crivopack import build as build_crivopack  # noqa: E402
 from crivonansky.version import __version__  # noqa: E402
 
 META = "crivonansky-pack.json"
+PYTHON_PIN = "3.12"
 
 
 def _run(command: list[str], cwd: Path) -> None:
@@ -30,12 +29,21 @@ def _run(command: list[str], cwd: Path) -> None:
     subprocess.run(command, cwd=str(cwd), check=True)
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def build_core(python: str, dest: Path) -> None:
     _run([python, "-m", "build", "--outdir", str(dest)], ROOT)
 
 
-def build_packs(dest: Path) -> None:
-    """Gera somente os ``.crivopack`` (packs não são publicados em pip)."""
+def build_packs(dest: Path) -> list[dict]:
+    """Gera os ``.crivopack`` e devolve a entrada de cada pack no manifesto."""
+    packs: list[dict] = []
     for meta_file in sorted((ROOT / "packs").glob(f"*/{META}")):
         pack = meta_file.parent
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
@@ -43,65 +51,47 @@ def build_packs(dest: Path) -> None:
         command = str(meta.get("command") or pack.name)
         archive = dest / f"{command}-{version}.crivopack"
         build_crivopack(pack, archive)
+        packs.append(
+            {
+                "command": command,
+                "version": version,
+                "file": archive.name,
+                "sha256": _sha256(archive),
+            }
+        )
         print(f"crivopack: {archive.name}", flush=True)
+    return packs
 
 
-def build_exe(dest: Path) -> Path | None:
-    if os.name != "nt":
-        print("aviso: .exe só é gerado no Windows; seguindo sem ele", flush=True)
-        return None
-    script = ROOT / "scripts" / "build_exe.ps1"
-    _run(
-        [
-            "powershell",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-File",
-            str(script),
-            "-Python",
-            sys.executable,
-            "-Out",
-            str(dest),
-        ],
-        ROOT,
+def build_manifest(dest: Path, packs: list[dict]) -> Path:
+    wheel = dest / f"crivonansky-{__version__}-py3-none-any.whl"
+    if not wheel.is_file():
+        candidates = sorted(dest.glob("crivonansky-*.whl"))
+        if not candidates:
+            raise SystemExit(f"wheel não encontrado em {dest}")
+        wheel = candidates[-1]
+    installer = dest / "install.ps1"
+    source_installer = ROOT / "install.ps1"
+    if source_installer.is_file():
+        shutil.copy2(source_installer, installer)
+    manifest = {
+        "schema": 1,
+        "version": __version__,
+        "python": PYTHON_PIN,
+        "installer": "install.ps1",
+        "core": {
+            "wheel": wheel.name,
+            "sha256": _sha256(wheel),
+        },
+        "packs": {item["command"]: item for item in packs},
+        "notes": "",
+    }
+    target = dest / "release.json"
+    target.write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
     )
-    target = dest / "Crivonansky.exe"
-    return target if target.is_file() else None
-
-
-def build_portable(dest: Path) -> Path | None:
-    """Zip portátil: exe + launcher + src/ + packs/ (exige Python 3.10+)."""
-    exe = dest / "Crivonansky.exe"
-    if not exe.is_file():
-        print("aviso: sem Crivonansky.exe; pacote portátil não gerado", flush=True)
-        return None
-    target = dest / f"crivonansky-{__version__}-portable.zip"
-    skip = {"__pycache__", "build", "dist", ".venv", "vendor", "workspace", ".pytest_cache"}
-
-    def add(archive: zipfile.ZipFile, path: Path, arcname: str) -> None:
-        if any(part in skip for part in path.parts):
-            return
-        if any(part.endswith((".egg-info", ".dist-info")) for part in path.parts):
-            return
-        if path.is_file() and path.suffix not in (".pyc", ".pyo"):
-            archive.write(path, arcname)
-
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.write(exe, "Crivonansky.exe")
-        archive.write(ROOT / "crivonansky.cmd", "crivonansky.cmd")
-        archive.write(ROOT / "mcp_server.py", "mcp_server.py")
-        archive.write(ROOT / "requirements-portable.txt", "requirements-portable.txt")
-        archive.write(ROOT / "scripts" / "setup_portable.ps1", "setup.ps1")
-        for path in sorted((ROOT / "src" / "crivonansky").rglob("*")):
-            add(archive, path, path.relative_to(ROOT).as_posix())
-        for pack in sorted((ROOT / "packs").iterdir()):
-            if not pack.is_dir():
-                continue
-            for path in sorted(pack.rglob("*")):
-                add(archive, path, path.relative_to(ROOT).as_posix())
-
-    print(f"portable: {target.name}", flush=True)
+    print(f"release.json: {target.name}", flush=True)
     return target
 
 
@@ -109,7 +99,7 @@ def checksums(dest: Path) -> Path:
     lines = []
     for path in sorted(dest.iterdir()):
         if path.is_file() and path.name != "SHA256SUMS":
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            digest = _sha256(path)
             lines.append(f"{digest}  {path.name}")
     target = dest / "SHA256SUMS"
     target.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -123,12 +113,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--clean", action="store_true", help="limpa o destino antes")
     parser.add_argument("--skip-core", action="store_true")
     parser.add_argument("--skip-packs", action="store_true")
-    parser.add_argument("--exe", action="store_true", help="gera o stub Crivonansky.exe")
-    parser.add_argument(
-        "--portable",
-        action="store_true",
-        help="com --exe, gera crivonansky-<ver>-portable.zip (exe + src + packs)",
-    )
     args = parser.parse_args(argv)
 
     dest = (ROOT / args.out).resolve()
@@ -140,15 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"crivonansky {__version__} -> {dest}", flush=True)
     if not args.skip_core:
         build_core(args.python, dest)
-    if not args.skip_packs:
-        build_packs(dest)
-    if args.exe:
-        exe = build_exe(dest)
-        if exe:
-            print(f"exe: {exe.name}", flush=True)
-            if args.portable:
-                build_portable(dest)
-
+    packs = build_packs(dest) if not args.skip_packs else []
+    build_manifest(dest, packs)
     sums = checksums(dest)
     print(f"checksums: {sums}", flush=True)
     return 0

@@ -13,4 +13,4 @@ WORKSPACE = Path(
     or os.environ.get("HARNESS_WORKSPACE")
     or paths.pack_state_dir("mapper")
 )
-VENV = MAPPER_HOME / ".venv"
+VENV = MAPPER_HOME / "venv"

@@ -59,3 +59,27 @@ def test_remove_venv(tmp_path, monkeypatch):
 
     assert not venv.exists()
     assert not runtime.marker_path("demo").exists()
+
+
+def test_create_venv_uses_uv(tmp_path, monkeypatch):
+    monkeypatch.setenv("CRIVONANSKY_HOME", str(tmp_path))
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_text("sqlglot\n", encoding="utf-8")
+    calls = {}
+
+    def fake_venv(target, python=None):
+        calls["venv"] = (str(target), python)
+        target.mkdir(parents=True)
+
+    def fake_install(python, reqs, **kwargs):
+        calls["install"] = (str(python), str(reqs), kwargs)
+
+    monkeypatch.setattr(runtime.uv, "venv", fake_venv)
+    monkeypatch.setattr(runtime.uv, "pip_install", fake_install)
+    monkeypatch.setattr(runtime.uv, "version", lambda: "0.13")
+
+    runtime.create_venv("demo", requirements)
+
+    assert "venv" in calls
+    assert "install" in calls
+    assert runtime.installed("demo") is False  # fake não cria o python

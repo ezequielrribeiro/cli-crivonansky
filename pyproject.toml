@@ -35,12 +35,10 @@ dev = [
   "sqlglot>=30.0",
   "ast-grep-py>=0.38",
 ]
-# Necessário apenas para gerar o executável stub (scripts/build_exe.ps1).
-exe = ["pyinstaller>=6.0"]
-
 [project.scripts]
 crivonansky = "crivonansky.cli.run:main"
 crivo = "crivonansky.cli.run:main"
+crivonansky-mcp = "crivonansky.mcp.server:main"
 
 [tool.setuptools]
 # Em pyproject.toml o default de include-package-data é ``true``; desligamos
@@ -63,7 +61,17 @@ exclude = ["*vendor*", "*.venv*", "*tests*"]
 version = { attr = "crivonansky.version.__version__" }
 
 [tool.setuptools.package-data]
-crivonansky = ["crivonansky.example.json"]
+crivonansky = [
+  "crivonansky.example.json",
+  "skills/*/SKILL.md",
+  "skills/*/references/*.md",
+  "skills/*/scripts/*.py",
+  "skills/*/assets/*",
+  "skills/*/assets/*/*",
+  "skills/*/assets/*/*/*",
+  "skills/*/assets/*/*/*/*",
+  "skills/*/assets/*/*/*/*/*",
+]
 
 [tool.pytest.ini_options]
 # Dev/testes: o pacote vive em src/ e não é instalado no venv do projeto.

@@ -13,6 +13,7 @@ def handle(ctx, params):
         ctx,
         deep=as_bool(params.get("deep")),
         fail_on_dirty=as_bool(params.get("fail_on_dirty")),
+        path=params.get("path") or None,
     )
     summary = f"frescor: {data['status']}"
     if as_bool(params.get("json")):
@@ -34,7 +35,7 @@ register(
         intent="read",
         description="Verifica se o mapa/vínculos correspondem ao commit e às fontes atuais",
         required=[],
-        optional=["deep", "fail_on_dirty", "json"],
+        optional=["deep", "fail_on_dirty", "json", "path"],
         handler=handle,
     )
 )

@@ -165,8 +165,120 @@ def update(ctx, rel: str, path: str, **meta) -> str:
     return path_out
 
 
-def verify(ctx, deep: bool = False, fail_on_dirty: bool = False) -> dict:
+def file_changes(ctx, path: str | None = None) -> dict[str, dict]:
+    """Status por arquivo de entrada do manifesto (``fresh``/``stale``/``unknown``).
+
+    Compara tamanho e mtime (barato). O ``deep`` do ``verify`` continua sendo a
+    opção para hash de conteúdo. ``path`` limita a um arquivo (ou prefixo de
+    diretório), com caminho relativo ao repositório legado.
+    """
+    info = read_manifest(ctx)
+    repo = os.path.abspath(legacy_repo(ctx))
+    wanted = ""
+    if path:
+        wanted = str(path).replace("\\", "/")
+        if os.path.isabs(path):
+            try:
+                wanted = os.path.relpath(os.path.abspath(path), repo)
+            except ValueError:
+                wanted = str(path)
+        wanted = wanted.replace("\\", "/").lstrip("./").lower()
+
+    if not info:
+        result = {}
+        if wanted:
+            result[wanted] = {
+                "status": "unknown",
+                "reason": "manifesto ausente: rode `code:skeleton`",
+                "path": wanted,
+            }
+        return result
+
+    result: dict[str, dict] = {}
+    for item in info.get("inputs") or []:
+        rel = str(item.get("path") or "").replace("\\", "/")
+        if not rel:
+            continue
+        key = rel.lstrip("./").lower()
+        if wanted and key != wanted and not key.startswith(wanted.rstrip("/") + "/"):
+            continue
+        path_abs = os.path.join(repo, rel)
+        if not os.path.isfile(path_abs):
+            result[rel] = {
+                "status": "stale",
+                "reason": f"arquivo removido: {rel}",
+                "path": rel,
+            }
+            continue
+        stat = os.stat(path_abs)
+        if int(item.get("size") or 0) != stat.st_size:
+            result[rel] = {
+                "status": "stale",
+                "reason": f"tamanho mudou: {rel}",
+                "path": rel,
+            }
+        elif int(item.get("mtime") or 0) != int(stat.st_mtime):
+            result[rel] = {
+                "status": "stale",
+                "reason": f"mtime mudou: {rel}",
+                "path": rel,
+            }
+        else:
+            result[rel] = {"status": "fresh", "reason": "", "path": rel}
+    if wanted and not result:
+        result[wanted] = {
+            "status": "unknown",
+            "reason": "arquivo não está no manifesto",
+            "path": wanted,
+        }
+    return result
+
+
+def file_status(ctx, path: str) -> dict:
+    """Status de um único arquivo (usado por ``knowledge:verify --path``)."""
+    changes = file_changes(ctx, path)
+    if not changes:
+        return {
+            "status": "unknown",
+            "reason": "arquivo não está no manifesto",
+            "path": str(path).replace("\\", "/"),
+        }
+    statuses = list(changes.values())
+    stale = [item for item in statuses if item["status"] == "stale"]
+    unknown = [item for item in statuses if item["status"] == "unknown"]
+    if stale:
+        return {
+            "status": "stale",
+            "reason": stale[0]["reason"],
+            "path": stale[0]["path"],
+            "files": statuses,
+        }
+    if unknown:
+        return {
+            "status": "unknown",
+            "reason": unknown[0]["reason"],
+            "path": unknown[0]["path"],
+            "files": statuses,
+        }
+    return {"status": "fresh", "reason": "", "path": statuses[0]["path"], "files": statuses}
+
+
+def verify(ctx, deep: bool = False, fail_on_dirty: bool = False, path: str | None = None) -> dict:
     """Compara o manifesto com o repositório e os artefatos atuais."""
+    if path:
+        status = file_status(ctx, path)
+        return {
+            "schema": SCHEMA,
+            "status": status.get("status"),
+            "ok": status.get("status") == "fresh",
+            "deep": bool(deep),
+            "scope": {"path": status.get("path")},
+            "reason": status.get("reason"),
+            "files": status.get("files") or [],
+            "manifest": manifest_path(ctx),
+            "repo": git_state(legacy_repo(ctx)),
+            "reasons": [status["reason"]] if status.get("reason") else [],
+        }
     info = read_manifest(ctx)
     if not info:
         return {

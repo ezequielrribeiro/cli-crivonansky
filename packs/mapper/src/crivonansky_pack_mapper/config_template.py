@@ -22,7 +22,7 @@ TOKEN = "{{PLUGIN_ROOT}}"
 WORKSPACE_TOKEN = "{{WORKSPACE}}"
 VENV_TOKEN = "{{VENV}}"
 STATE_WORKSPACE = paths.pack_state_dir("mapper")
-STATE_VENV = paths.packs_store_dir() / "mapper" / ".venv"
+STATE_VENV = paths.packs_store_dir() / "mapper" / "venv"
 
 
 def workspace_dir(workspace=None, create: bool = True) -> Path:

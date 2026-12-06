@@ -15,28 +15,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          version: "latest"
+
+      - name: Provisionar Python
+        run: uv python install ${{ matrix.python-version }}
 
       - name: Instalar dependências
-        run: pip install -e ".[dev]"
+        run: uv sync --extra dev --python ${{ matrix.python-version }}
 
       - name: Testes
-        run: python -m pytest tests -q
+        run: uv run --python ${{ matrix.python-version }} python -m pytest tests -q
+
+      - name: Orçamento de contexto
+        run: uv run --python ${{ matrix.python-version }} python scripts/measure_context.py --check
 
       - name: Build (sdist + wheel)
-        run: python -m build
+        run: uv run --python ${{ matrix.python-version }} python -m build
 
       - name: Smoke do wheel instalado
         shell: pwsh
         run: |
-          python -m venv .smoke
-          .smoke\Scripts\python -m pip install --upgrade pip
+          uv venv --python ${{ matrix.python-version }} .smoke
           $wheel = Get-ChildItem dist\*.whl | Select-Object -First 1 -ExpandProperty FullName
-          .smoke\Scripts\python -m pip install $wheel
+          uv pip install --python .smoke\Scripts\python.exe $wheel
           .smoke\Scripts\crivo.exe /help
 
       - uses: actions/upload-artifact@v4

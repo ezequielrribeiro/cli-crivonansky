@@ -12,9 +12,10 @@ def test_doctor_reports_core_checks(tmp_path, monkeypatch, capsys):
     output = capsys.readouterr().out
 
     assert "python" in output
+    assert "uv" in output
     assert "state dir" in output
     assert "packs" in output
-    assert "runtime" in output
+    assert "agentes" in output
 
 
 def test_doctor_json_output(tmp_path, monkeypatch, capsys):
@@ -24,4 +25,4 @@ def test_doctor_json_output(tmp_path, monkeypatch, capsys):
     payload = json.loads(capsys.readouterr().out)
 
     labels = {item["label"] for item in payload}
-    assert {"python", "state dir", "config", "packs", "runtime"} <= labels
+    assert {"python", "uv", "state dir", "config", "packs", "agentes"} <= labels
