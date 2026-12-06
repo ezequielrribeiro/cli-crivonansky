@@ -9,7 +9,7 @@ import pytest
 from crivonansky.run import api
 from crivonansky.run.api import cmd, get_registry
 from crivonansky.run.context import RunContext
-from crivonansky.run.errors import CommandError, TaskCycleError
+from crivonansky.run.errors import CommandError, TaskCycleError, TaskTimeoutError
 from crivonansky.run.loader import load_runfile
 
 
@@ -198,6 +198,89 @@ def test_pipeline_returned_by_task_is_consumed(tmp_path, monkeypatch):
     assert (tmp_path / "out" / "a.txt").read_text(encoding="utf-8") == "a"
 
 
+def test_async_task_is_awaited(tmp_path, monkeypatch):
+    _load(
+        tmp_path,
+        "from crivonansky.run import task\n\n"
+        "@task\n"
+        "async def async_task():\n"
+        "    open('async.txt', 'w').write('ok')\n"
+        "    return True\n",
+        monkeypatch,
+    )
+
+    assert _run("async_task") is True
+    assert (tmp_path / "async.txt").read_text(encoding="utf-8") == "ok"
+
+
+def test_async_exception_is_propagated(tmp_path, monkeypatch):
+    _load(
+        tmp_path,
+        "from crivonansky.run import task\n\n"
+        "@task\n"
+        "async def async_task():\n"
+        "    raise RuntimeError('async falhou')\n",
+        monkeypatch,
+    )
+
+    with pytest.raises(RuntimeError, match="async falhou"):
+        _run("async_task")
+
+
+def test_task_timeout(tmp_path, monkeypatch):
+    _load(
+        tmp_path,
+        "from crivonansky.run import task\n\n"
+        "@task(timeout=0.05)\n"
+        "def slow():\n"
+        "    import time\n"
+        "    time.sleep(0.5)\n",
+        monkeypatch,
+    )
+
+    with pytest.raises(TaskTimeoutError, match="excedeu"):
+        _run("slow")
+
+
+def test_task_retries(tmp_path, monkeypatch):
+    _load(
+        tmp_path,
+        "from crivonansky.run import task\n\n"
+        "attempts = []\n\n"
+        "@task(retries=1)\n"
+        "def flaky():\n"
+        "    attempts.append(1)\n"
+        "    if len(attempts) == 1:\n"
+        "        raise RuntimeError('primeira')\n"
+        "    return True\n",
+        monkeypatch,
+    )
+
+    assert _run("flaky") is True
+    assert __import__("runfile_module").attempts == [1, 1]
+
+
+def test_async_parallel(tmp_path, monkeypatch):
+    _load(
+        tmp_path,
+        "from crivonansky.run import task, parallel\n\n"
+        "@task\n"
+        "async def a():\n"
+        "    open('a.txt', 'w').write('a')\n\n"
+        "@task\n"
+        "async def b():\n"
+        "    open('b.txt', 'w').write('b')\n\n"
+        "@task\n"
+        "def flow():\n"
+        "    return parallel('a', 'b')\n",
+        monkeypatch,
+    )
+
+    assert _run("flow") is True
+    assert (tmp_path / "a.txt").is_file()
+    assert (tmp_path / "b.txt").is_file()
+
+
 def test_cmd_failure_raises_by_default(monkeypatch):
     class FakeExecutor:
         last_result = (False, {"error": "falhou"})
@@ -213,6 +296,23 @@ def test_cmd_failure_raises_by_default(monkeypatch):
     result = cmd("/qualquer", check=False)
     assert result["success"] is False
     assert result["output"] == "saida"
+
+
+def test_cmd_passes_execution_options(monkeypatch):
+    class FakeExecutor:
+        last_result = (True, None)
+        received = None
+
+        def execute_with_options(self, line, **kwargs):
+            self.received = kwargs
+            return "ok"
+
+    fake = FakeExecutor()
+    monkeypatch.setattr(api, "_executor", fake)
+
+    cmd("/qualquer", cwd=".", env={"A": "b"}, timeout=2)
+
+    assert fake.received == {"cwd": ".", "env": {"A": "b"}, "timeout": 2}
 
 
 def test_cmd_does_not_overwrite_success(monkeypatch):

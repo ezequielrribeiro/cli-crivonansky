@@ -20,6 +20,7 @@ from crivonansky.run.errors import (
     TaskFailed,
     TaskTimeoutError,
 )
+from crivonansky.run.options import TaskOption, coerce_options, normalize_options
 from crivonansky.run.task_registry import TaskRegistry
 
 _ENV_LOCK = threading.RLock()
@@ -105,7 +106,7 @@ class TaskDefinition:
         self.fn = fn
         self.deps = deps or []
         self.description = description
-        self.options = dict(options or {})
+        self.options: dict[str, TaskOption] = normalize_options(options)
         self.inputs = list(inputs or [])
         self.outputs = list(outputs or [])
         self.retries = max(0, int(retries or 0))
@@ -164,8 +165,14 @@ class TaskDefinition:
                 result = self._execute(ctx)
                 ok = self._consume(result, ctx)
                 ctx.mark_done(self.name, ok)
+                duration = time.monotonic() - started
                 if ok:
-                    ctx.emit(self.name, "success", duration=time.monotonic() - started)
+                    ctx.emit(self.name, "success", duration=duration)
+                    if ctx.cache is not None:
+                        try:
+                            ctx.cache.record(self, duration, ok=True)
+                        except Exception:  # noqa: BLE001 - cache não derruba a task
+                            pass
                 else:
                     ctx.emit(
                         self.name,
@@ -288,6 +295,16 @@ class TaskDefinition:
                 result = _run_awaitable(result)
         return result
 
+    def default_option_values(self) -> dict[str, Any]:
+        return {
+            name: option.default_value()
+            for name, option in self.options.items()
+            if option.has_default
+        }
+
+    def coerce_options(self, raw: dict[str, Any]) -> dict[str, Any]:
+        return coerce_options(raw, self.options)
+
     def _call_kwargs(self, ctx: RunContext) -> dict[str, Any]:
         try:
             signature = inspect.signature(self.fn)
@@ -298,9 +315,26 @@ class TaskDefinition:
             param.kind is inspect.Parameter.VAR_KEYWORD
             for param in signature.parameters.values()
         )
-        available = {**self.options, **ctx.options}
-        kwargs: dict[str, Any] = {}
 
+        available = self.default_option_values()
+        for name, value in ctx.options.items():
+            spec = self.options.get(name)
+            if spec is None:
+                available[name] = value
+                continue
+            try:
+                available[name] = spec.coerce(value)
+            except ValueError as exc:
+                raise TaskFailed(str(exc), task=self.name) from None
+
+        for name, option in self.options.items():
+            if option.required and name not in available:
+                raise TaskFailed(
+                    f"parâmetro obrigatório ausente para task '{self.name}': --{name}",
+                    task=self.name,
+                )
+
+        kwargs: dict[str, Any] = {}
         for name, param in signature.parameters.items():
             if param.kind in (
                 inspect.Parameter.VAR_POSITIONAL,

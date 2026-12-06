@@ -19,6 +19,7 @@ from crivonansky.run.errors import (
     TaskFailed,
     TaskTimeoutError,
 )
+from crivonansky.run.options import TaskOption, coerce_options, normalize_options
 from crivonansky.run.pipeline import PipeStream
 from crivonansky.run.series_parallel import parallel, series
 from crivonansky.run.src import src
@@ -39,6 +40,9 @@ __all__ = [
     "VinylFile",
     "RunContext",
     "TaskEvent",
+    "TaskOption",
+    "normalize_options",
+    "coerce_options",
     "TaskError",
     "TaskFailed",
     "TaskCycleError",
