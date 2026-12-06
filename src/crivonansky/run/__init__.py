@@ -1,7 +1,29 @@
-from crivonansky.run.api import task, src, dest, series, parallel, watch, cmd, get_registry, clear_registry
+from crivonansky.run.api import (
+    clear_registry,
+    cmd,
+    get_executor,
+    get_registry,
+    list_tasks,
+    run_task,
+    set_executor,
+    task,
+    watch,
+)
+from crivonansky.run.context import RunContext, TaskEvent
+from crivonansky.run.dest import dest
+from crivonansky.run.errors import (
+    CommandError,
+    TaskCancelled,
+    TaskCycleError,
+    TaskError,
+    TaskFailed,
+    TaskTimeoutError,
+)
 from crivonansky.run.pipeline import PipeStream
+from crivonansky.run.series_parallel import parallel, series
+from crivonansky.run.src import src
+from crivonansky.run.transforms import filter, rename, replace, through
 from crivonansky.run.vinyl import VinylFile
-from crivonansky.run.transforms import rename, replace, filter, through
 
 __all__ = [
     "task",
@@ -11,12 +33,24 @@ __all__ = [
     "parallel",
     "watch",
     "cmd",
+    "run_task",
+    "list_tasks",
     "PipeStream",
     "VinylFile",
+    "RunContext",
+    "TaskEvent",
+    "TaskError",
+    "TaskFailed",
+    "TaskCycleError",
+    "TaskTimeoutError",
+    "TaskCancelled",
+    "CommandError",
     "rename",
     "replace",
     "filter",
     "through",
     "get_registry",
     "clear_registry",
+    "set_executor",
+    "get_executor",
 ]

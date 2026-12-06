@@ -3,9 +3,10 @@
 from pathlib import Path
 
 from crivonansky.run.api import get_registry
+from crivonansky.run.context import RunContext
 from crivonansky.run.loader import load_runfile
 
-INIT_TEMPLATE = '''from core.run import task, src, dest, series, parallel, watch, cmd
+INIT_TEMPLATE = '''from crivonansky.run import task, src, dest, series, parallel, watch, cmd
 
 
 @task
@@ -106,9 +107,13 @@ def _run_task(executor, task_name, watch=False):
 
     label = "Executando task com watch:" if watch else "Executando task:"
     print(f"[cyan]{label}[/cyan] {task_name}")
+    context = RunContext(registry)
     try:
-        task_def.run(registry)
+        ok = task_def.run(context)
         result = {"task": task_name}
+        if not ok:
+            print(f"[red]Task '{task_name}' falhou[/red]")
+            return False, result
         if watch:
             result["watch"] = True
         return True, result

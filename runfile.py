@@ -77,8 +77,8 @@ def maintenance():
 
 @task
 def default():
-    """Task padrao (executada com /run run)"""
-    maintenance()
+    """Task padrao (executada com /dev run)"""
+    return maintenance()
 
 
 # Tarefas do ambiente local (arquivo nao versionado; veja .gitignore).
