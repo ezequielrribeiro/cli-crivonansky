@@ -501,9 +501,14 @@ As melhorias P0–P3 foram implementadas na branch `dev`:
   entry points de transforms (`crivonansky.run.transforms`) e de tasks
   (`crivonansky.run.tasks`), política MCP para `--watch`, documentação.
 
-Continuam como roadmap (P4): cache remoto, monorepo com `--filter` e
-integração mais profunda com o mapper. O runner não substitui um build system
-de frontend: para Sass/TS/bundling, use as ferramentas específicas via `cmd()`.
+Também foram entregues: descoberta de `runfile.py` subindo diretórios,
+`--runfile`/`--cwd`, monorepo com `--workspaces`/`--filter`, cache compartilhado
+em disco com `--cache-dir`, allowlist/denylist de tasks e helpers de integração
+com o mapper (`mapper_run`, `mapper_skeleton`, `mapper_verify`, `mapper_brief`).
+
+Continua como roadmap apenas o cache remoto via rede (HTTP/S3). O runner não
+substitui um build system de frontend: para Sass/TS/bundling, use as ferramentas
+específicas via `cmd()`.
 
 ---
 
