@@ -84,10 +84,12 @@ crivonansky skill list
 crivonansky skill remove --agent opencode
 ```
 
-O **MCP lite** expõe `crivonansky_execute` e `crivonansky_help`. Use
-`--mcp full` para acrescentar o catálogo `commands` (com `summary=true` para
-economizar contexto). `--mcp off` remove o servidor; a skill continua
-funcionando via CLI.
+O **MCP lite** expõe `crivonansky_execute` e `crivonansky_help`. A skill instrui
+o agente a usar o MCP lite **primeiro** e o CLI apenas como fallback (quando o
+agente não tem MCP ou as ferramentas não estão disponíveis). Use `--mcp full`
+para acrescentar o catálogo `commands` (com `summary=true` para economizar
+contexto). `--mcp off` remove o servidor; a skill continua funcionando via CLI,
+mas sem a política do MCP.
 
 ### Caminhos de projeto
 

@@ -10,25 +10,19 @@ metadata:
 
 # Crivonansky
 
-Use the Crivonansky CLI through the shell. Discover the installation at runtime;
-never assume machine paths.
+Use Crivonansky through **MCP lite** when the tools are available; use the shell
+CLI only as fallback.
 
-## 1. Discover
+## 1. Choose the path (in order)
 
-Run:
+1. If `crivonansky_execute` exists, use it:
+   - `crivonansky_help({command})` for usage.
+   - `crivonansky_execute({command: "/mapper run code:search", params: {...}})`.
+2. Otherwise run `python scripts/discover.py`, read `cli`, and run:
+   - `<cli> /<pack> <sub> [--option=value ...]`.
 
-```text
-python scripts/discover.py
-```
-
-Read `cli`, `python`, `state_dir` and `config`. Then run commands as:
-
-```text
-<cli> /<pack> <sub> [--option=value ...]
-```
-
-The leading `/` is optional outside the TUI. If the skill has a `crivo.py`
-wrapper, `python scripts/crivo.py /<pack> ...` is equivalent.
+Do not use both paths for the same task. MCP applies the read/write policy; the
+CLI fallback does not.
 
 ## 2. Work
 
@@ -37,12 +31,11 @@ wrapper, `python scripts/crivo.py /<pack> ...` is equivalent.
 - Mapping: start with `/mapper run code:brief` using an anchor (`path`, `table`,
   `symbol`, `dir` or `changed=true`). Use `code:search`, `code:read` and
   `code:symbol` for exact content; the map is orientation, not source of truth.
-- Freshness: after edits run `/mapper run code:skeleton`; if the map is stale,
-  regenerate before trusting it. For schema/SQL changes, run `db:snapshot` and
-  `db:links`.
+- Freshness: after edits run `/mapper run code:skeleton`; if stale, regenerate
+  before trusting it. For schema/SQL changes, run `db:snapshot` and `db:links`.
 - Writes (`/pack install`, `/mapper install|prepare`, `/dev run`, `/docker env
-  start`, `/rag sync`, `/watcher start`) require user approval. Never bypass
-  approvals.
+  start`, `/rag sync`, `/watcher start`) require user approval. If MCP blocks a
+  write, ask for `allow_write`; do not bypass via shell without explicit consent.
 - Output is a `crivonansky-result` block; read `details:`. `[truncado: ...]`
   means refine with `path`, `glob`, `max_results`, `max_lines` or `budget`.
 
@@ -56,8 +49,7 @@ Load only when needed:
 - `references/plugin-development.md` — build/install a pack from a distribution.
 - `references/troubleshooting.md` — runtime, MCP and common errors.
 
-## 4. MCP
+## 4. CLI fallback
 
-The default integration is MCP lite (`crivonansky_execute` + `crivonansky_help`).
-If the tools are available, prefer `crivonansky_execute({command, params})` for
-structured calls; otherwise use the CLI. MCP is an adapter, not a requirement.
+Use `python scripts/crivo.py /<pack> ...` when the MCP tools are not present or
+the agent has no MCP support. The CLI is the same engine; MCP is only an adapter.

@@ -553,9 +553,10 @@ Note que cada requisição cria um executor **novo** (via `crivonansky/factory.p
 ## MCP (OpenCode)
 
 O entry point instalado é `crivonansky-mcp` (`crivonansky.mcp.server:main`).
-O padrão é **lite**: `crivonansky_help` e `crivonansky_execute`. `--full`
-acrescenta `crivonansky_commands` e os atalhos `crivonansky_map_*`; o catálogo
-aceita `summary=true` para economizar contexto.
+O padrão é **lite**: `crivonansky_help` e `crivonansky_execute`. A skill instrui
+o agente a usar o MCP lite primeiro e o CLI como fallback. `--full` acrescenta
+`crivonansky_commands` e os atalhos `crivonansky_map_*`; o catálogo aceita
+`summary=true` para economizar contexto.
 
 | Ferramenta | Função |
 |---|---|

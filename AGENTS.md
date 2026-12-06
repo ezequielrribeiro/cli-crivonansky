@@ -184,8 +184,8 @@ Notes:
   `map_index` depois de editar).
 - A skill de protocolo é versionada em `.opencode/skills/crivonansky/SKILL.md`
   (com `scripts/discover.py`). Ela descobre raiz/Python/config em runtime — não
-  grave caminho de máquina no arquivo — e cobre início do MCP, cadastro de
-  projeto no mapper e política de escrita. A fonte canônica fica em
+  grave caminho de máquina no arquivo — instrui **MCP lite primeiro** e CLI como
+  fallback, cobre cadastro de projeto no mapper e política de escrita. A fonte canônica fica em
   `src/crivonansky/skills/crivonansky`; `.opencode/skills/crivonansky` é a cópia
   usada no checkout.
 - `mcp_server.py` (raiz) é shim de desenvolvimento; o entry point instalado é
