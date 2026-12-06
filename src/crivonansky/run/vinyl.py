@@ -1,45 +1,35 @@
-from dataclasses import dataclass, field
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-import typing
+from typing import Any
 
 
 @dataclass
 class VinylFile:
+    """Arquivo virtual que atravessa o pipeline."""
+
     path: Path
     relative: Path
     base: Path
-    contents: bytes
+    contents: bytes | None
     cwd: Path = field(default_factory=Path.cwd)
+    stat: os.stat_result | None = None
+    encoding: str = "utf-8"
+    is_symlink: bool = False
 
     def clone(self) -> "VinylFile":
-        return VinylFile(
-            path=self.path,
-            relative=self.relative,
-            base=self.base,
-            contents=self.contents,
-            cwd=self.cwd,
-        )
+        return replace(self)
 
-    def with_contents(self, data: typing.Union[bytes, str]) -> "VinylFile":
+    def with_contents(self, data: bytes | str) -> "VinylFile":
         if isinstance(data, str):
-            data = data.encode("utf-8")
-        return VinylFile(
-            path=self.path,
-            relative=self.relative,
-            base=self.base,
-            contents=data,
-            cwd=self.cwd,
-        )
+            data = data.encode(self.encoding)
+        return replace(self, contents=data)
 
-    def with_path(self, relative: typing.Union[str, Path]) -> "VinylFile":
+    def with_path(self, relative: str | Path) -> "VinylFile":
         rel = Path(relative)
-        return VinylFile(
-            path=self.base / rel,
-            relative=rel,
-            base=self.base,
-            contents=self.contents,
-            cwd=self.cwd,
-        )
+        return replace(self, path=(self.base / rel), relative=rel)
 
     @property
     def stem(self) -> str:
@@ -51,4 +41,9 @@ class VinylFile:
 
     @property
     def text(self) -> str:
-        return self.contents.decode("utf-8")
+        if self.contents is None:
+            return ""
+        return self.contents.decode(self.encoding)
+
+    def with_meta(self, **values: Any) -> "VinylFile":
+        return replace(self, **values)
