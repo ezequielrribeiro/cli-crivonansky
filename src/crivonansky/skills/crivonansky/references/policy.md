@@ -12,7 +12,7 @@
 O MCP classifica por `mcp.commands` → padrões embutidos → `mcp.default_intent`.
 Comando desconhecido nunca é `read`.
 
-Bloqueios fixos: `/docker shell`, `/dev run watch`, `/watcher run` e
+Bloqueios fixos: `/docker shell`, `/dev run watch`/`--watch`/`--watch-background`, `/watcher run` e
 `/watcher {clip,folder} start`.
 
 ## Config e estado

@@ -483,6 +483,30 @@ O caminho mais produtivo é:
 
 ---
 
+## 10. Status da implementação (pós-comparativo)
+
+As melhorias P0–P3 foram implementadas na branch `dev`:
+
+- **P0:** falha de task/dependência propagada; `parallel` propaga exceções;
+  `--watch` real; template e `default` corrigidos; testes de regressão.
+- **P1:** suporte a `async`; grafo com deduplicação/ciclo/`--dry-run`;
+  composições aninhadas; pipeline com `PipeStream`/`StreamTransform`,
+  `dest` encadeável, `concat`, encoding/BOM, globs com negação/braces/base
+  estável, cache incremental, opções tipadas de task, `cmd()` com
+  `check`/`cwd`/`env`/`timeout` e estado ativo para nested runs.
+- **P2:** watch com fila/worker/debounce/ignore/initial/stop; cache
+  `inputs`/`outputs` (`mtime`/tamanho e SHA-256 opcional); logs JSONL;
+  `--subprocess` para isolamento.
+- **P3:** eventos estruturados, progresso na TUI, cancelamento com `Ctrl+X`,
+  entry points de transforms (`crivonansky.run.transforms`) e de tasks
+  (`crivonansky.run.tasks`), política MCP para `--watch`, documentação.
+
+Continuam como roadmap (P4): cache remoto, monorepo com `--filter` e
+integração mais profunda com o mapper. O runner não substitui um build system
+de frontend: para Sass/TS/bundling, use as ferramentas específicas via `cmd()`.
+
+---
+
 ## Apêndice A — Mapa dos arquivos
 
 | Arquivo | Responsabilidade |

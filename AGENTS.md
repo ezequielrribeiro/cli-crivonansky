@@ -304,14 +304,10 @@ Each request builds a **fresh** executor via `src/crivonansky/factory.py:build_e
 
 ## Task Runner (`src/crivonansky/run/`)
 
-A gulp.js-inspired task runner. Define tasks in `runfile.py` (project root) using the `crivonansky.run` API:
-
-`runfile.py` also loads `runfile.local.py` when present (gitignored). Use that file for
-machine/company-specific tasks (local paths, containers, cleanup); it may import
-`crivonansky.run` and override a default task with the same name.
+A gulp.js-inspired task runner. Define tasks in `runfile.py` using the `crivonansky.run` API. The loader finds `runfile.py` in the current directory or any parent, then loads `runfile.local.py` (gitignored) on top; machine/company-specific tasks belong there.
 
 ```python
-from crivonansky.run import task, src, dest, series, parallel, watch, cmd
+from crivonansky.run import task, src, dest, series, parallel, watch, cmd, TaskOption
 
 @task
 def build():
@@ -320,52 +316,74 @@ def build():
 @task(deps=["clean"])
 def rebuild():
     return series(clean, build)
+
+@task(options={"env": "dev"}, inputs=["src/**/*"], outputs=["dist/**"])
+def deploy(env):
+    return cmd(f"/docker env start --env {env}")
 ```
 
 ### API
 
 | Function | Description |
 |---|---|
-| `task(name?, deps?)` | Decorator — registers a function as a task |
-| `src(patterns, base?)` | Returns `PipeStream` — glob file matching |
-| `dest(directory)` | Returns a transform — writes `VinylFile` to disk |
-| `series(...tasks)` | Composite — runs tasks sequentially |
-| `parallel(...tasks)` | Composite — runs tasks concurrently |
-| `watch(patterns, ...tasks, debounce=200)` | Watches files, runs tasks on change |
-| `cmd(command_line)` | Runs a registered CLI command (e.g., `cmd("/docker env start --env dev")`) and returns its data dict `{"success": bool, **data}` (includes `output`); also prints the output |
+| `task(name?, deps?, options?, inputs?, outputs?, retries?, timeout?, cwd?, env?)` | Decorator — registers a function as a task |
+| `src(patterns, base?, ignore?, cwd?, encoding?, remove_bom?)` | Glob with negation/braces → `PipeStream` |
+| `dest(directory, flatten?, preserve_mode?, preserve_mtime?)` | Transform that writes `VinylFile` to disk |
+| `series(...tasks)` / `parallel(...tasks)` | Composite; nested; parallel propagates exceptions |
+| `watch(patterns, ...tasks, debounce?, ignore?, initial?, background?)` | Queue + worker; `WatchHandle` in background |
+| `cmd(line, check?, cwd?, env?, timeout?)` | Runs a CLI command; failure raises `CommandError` by default |
+| `TaskOption` | Declares type/default/required/choices for task options |
+| `concat(filename)` | Stream transform that concatenates files |
+| `register_transform` | Named transform for `pipe("name")` |
 
 ### Modules in `src/crivonansky/run/`
 
 | File | Contents |
 |---|---|
-| `vinyl.py` | `VinylFile` — virtual file (path, relative, base, contents, cwd) |
+| `vinyl.py` | `VinylFile` — virtual file (path, relative, base, contents, stat, cwd) |
 | `task_registry.py` | `TaskRegistry` — stores task name → `TaskDefinition` |
-| `task.py` | `TaskDefinition` — name, fn, deps, run() |
+| `task.py` | `TaskDefinition` — deps, options, retries, timeout, cwd/env, async |
+| `context.py` | `RunContext` — completed/running, events, cancel, cache, options |
+| `options.py` | `TaskOption` and coercion/normalization |
 | `series_parallel.py` | `Composite`, `series()`, `parallel()` |
-| `pipeline.py` | `PipeStream` — `.pipe()`, `.dest()`, `.through()` |
-| `src.py` | `src()` — glob → generator of `VinylFile` |
-| `dest.py` | `dest()` — writes files to disk |
-| `transforms.py` | Built-in transforms: `rename`, `replace`, `filter`, `through` |
-| `api.py` | Public user-facing API (`task`, `src`, `dest`, etc.) |
-| `watcher.py` | Watch mode (watchdog) |
-| `loader.py` | `load_runfile()` — dynamic import of `runfile.py` |
+| `pipeline.py` | `PipeStream`, `StreamTransform` |
+| `src.py` / `globs.py` | `src()` and glob resolution (negation, braces, base) |
+| `dest.py` | `dest()` — writes files, preserves metadata |
+| `transforms.py` | `rename`, `replace`, `filter`, `through`, `concat` |
+| `cache.py` | `TaskCache` — `.crivonansky/run-cache.json` |
+| `events.py` | `JsonlEventLogger`, `CompositeSink` |
+| `plugins.py` | Transform registry + `crivonansky.run.transforms` entry point |
+| `task_plugins.py` | Task discovery + `crivonansky.run.tasks` entry point |
+| `api.py` | Public API (`task`, `src`, `dest`, `cmd`, `run_task`, etc.) |
+| `watcher.py` | `WatchHandle` (watchdog) with queue/debounce/ignore/stop |
+| `loader.py` | `load_runfile()` — discovery + dynamic import + local overlay |
 
-### /run command
+### /dev run command
 
 | Subcommand | Description |
 |---|---|
-| `/run init` | Scaffolds a `runfile.py` with examples |
-| `/run --tasks` or `list` | Lists all registered tasks |
-| `/run run <taskname>` | Executes a task (default: `default`) |
-| `/run watch <taskname>` | Runs the task then watches for changes |
+| `/dev run init` | Scaffolds a `runfile.py` with examples |
+| `/dev run list [--json]` | Lists tasks, deps, options, inputs and outputs |
+| `/dev run --task <name>` | Executes a task (default: `default`) |
+| `/dev run --task <name> --watch` | Runs once then watches (foreground; `--watch-background` returns) |
+| `/dev run --task <name> --dry-run` | Walks the graph without executing |
+| `/dev run --task <name> --continue` | Continues series/parallel after a failure |
+| `/dev run --task <name> --json` | Result + events as JSON |
+| `/dev run --task <name> --no-cache` / `--force` | Cache control |
+| `/dev run --task <name> --cwd <dir> --runfile <file>` | Runfile discovery override |
+| `/dev run --task <name> --subprocess` | Runs in a separate process |
+| `/dev run --task <name> --option k=v` | Task option (or `--k v` when not a global flag) |
 
 ### Execution model
 
-- `TaskDefinition.run()` resolves deps first, then executes the function.
-- If the function returns a `Composite` (from `series`/`parallel`), it is executed.
-- `series()` runs tasks sequentially; if one fails, the rest are aborted.
-- `parallel()` runs tasks in threads via `threading.Thread`.
-- `cmd()` calls `CommandExecutor.execute()` internally, bridging CLI commands as tasks.
+- `TaskDefinition.run(ctx)` resolves deps first, then executes the function. Deps are deduplicated per run; cycles raise `TaskCycleError`.
+- Returning `Composite` executes it; returning `PipeStream` consumes the pipeline; returning `False` or a dict with `success=False` fails.
+- `series()` stops on failure unless `--continue`; `parallel()` uses a thread pool, propagates exceptions and respects `fail_fast`.
+- Functions may be `async`; awaitables are run automatically.
+- `cmd()` calls `CommandExecutor.execute_with_options()` (cwd/env/timeout) and raises `CommandError` on failure by default.
+- Tasks with `inputs`/`outputs` use `.crivonansky/run-cache.json`; events go to `state/workspace/dev/runs/*.jsonl`.
+- `WatchHandle` runs tasks in a worker thread with queue/debounce; `Ctrl+X` cancels between tasks.
+- Full reference: `docs/task-runner.md`.
 
 ## Key conventions
 

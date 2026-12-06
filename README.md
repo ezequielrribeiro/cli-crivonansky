@@ -439,15 +439,13 @@ crivonansky/
 
 ## Task Runner (`/dev run`)
 
-O Crivonansky possui um task runner inspirado no gulp.js. Defina tasks em um arquivo `runfile.py` na raiz do projeto:
-
-O `runfile.py` também carrega, se existir, `runfile.local.py` (não versionado, no
-`.gitignore`) depois das tasks padrão. Use esse arquivo para tasks específicas da
-máquina/empresa (caminhos, containers e limpeza locais); ele pode importar `core.run` e
-sobrescrever uma task padrão de mesmo nome.
+O Crivonansky possui um task runner inspirado no gulp.js. Defina tasks em um
+`runfile.py`; o loader procura o arquivo no diretório atual e nos pais, e carrega
+`runfile.local.py` (não versionado, no `.gitignore`) por cima. Use o overlay para
+caminhos/containers da máquina.
 
 ```python
-from core.run import task, src, dest, series, parallel, watch, cmd
+from crivonansky.run import task, src, dest, series, parallel, watch, cmd
 
 @task
 def build():
@@ -459,15 +457,24 @@ def rebuild():
     """Clean + build em sequência"""
     return series(clean, build)
 
-@task
-def dev():
-    """Watch mode"""
-    watch("src/**/*", build)
+@task(inputs=["src/**/*"], outputs=["dist/**"])
+def build_cached():
+    """Só executa se as entradas mudaram"""
+    return src("src/**/*").pipe(dest("dist"))
+
+@task(options={"env": "dev", "force": False})
+def deploy(env, force):
+    """Opções tipadas via CLI: --env prod --option force=true"""
+    return cmd(f"/docker env start --env {env}", check=not force)
 
 @task
-def up():
-    """Sobe ambiente usando comando existente"""
-    cmd("/docker env start --env dev")
+def dev():
+    """Watch mode (fila, ignore e debounce)"""
+    watch("src/**/*", build)
+
+async def notify():
+    """Tasks async são aguardadas automaticamente"""
+    ...
 ```
 
 ### Comandos do task runner
@@ -475,24 +482,44 @@ def up():
 | Comando | Descrição |
 |---|---|
 | `/dev run init` | Cria um `runfile.py` de exemplo |
-| `/dev run list` | Lista todas as tasks registradas |
-| `/dev run --task <nome>` | Executa uma task (`default` se omitido) |
-| `/dev run --task <nome> --watch` | Executa a task e monitora arquivos |
+| `/dev run list [--json]` | Lista tasks, deps, opções, inputs e outputs |
+| `/dev run --task <nome> [opções]` | Executa uma task (`default` se omitido) |
+| `/dev run --task <nome> --watch` | Executa e monitora arquivos (foreground) |
+| `/dev run --task <nome> --watch --watch-background` | Inicia o watcher e retorna |
+| `/dev run --task <nome> --dry-run` | Mostra o grafo sem executar |
+| `/dev run --task <nome> --continue` | Continua a série/paralelo após falha |
+| `/dev run --task <nome> --json` | Resultado e eventos em JSON |
+| `/dev run --task <nome> --no-cache` | Desativa o cache incremental |
+| `/dev run --task <nome> --force` | Ignora o cache e reexecuta |
+| `/dev run --task <nome> --cwd <dir> --runfile <arquivo>` | Altera diretório/runfile |
+| `/dev run --task <nome> --subprocess` | Executa em processo separado |
+| `/dev run --task <nome> --option chave=valor` | Opção de task (alternativa a `--chave`) |
 
-O antigo `/run` foi removido: use `/dev run` (ações `run`/`list`/`init`, com `--task`
-e `--watch`).
+O `--task` é o único argumento nomeado global; opções específicas da task podem ser
+passadas como `--env prod` (quando não colidem com flags globais) ou
+`--option env=prod`. O antigo `/run` foi removido.
 
 ### API disponível no runfile.py
 
-| Função | Descrição |
+| Função/objeto | Descrição |
 |---|---|
-| `task(name?, deps?)` | Decorator — registra uma função como task |
-| `src(patterns, base?)` | Lê arquivos via glob, retorna PipeStream |
-| `dest(directory)` | Cria um transform que escreve arquivos no disco |
-| `series(...tasks)` | Compõe tasks em execução sequencial |
-| `parallel(...tasks)` | Compõe tasks em execução paralela (threads) |
-| `watch(patterns, ...tasks, debounce=200)` | Monitora arquivos e executa tasks |
-| `cmd(command_line)` | Executa um comando da CLI como parte da task e devolve seus dados de retorno (`{"success": bool, **dados}`, incluindo `output`) |
+| `task(name?, deps?, options?, inputs?, outputs?, retries?, timeout?, cwd?, env?)` | Decorator — registra uma função como task |
+| `src(patterns, base?, ignore?, cwd?, encoding?, remove_bom?)` | Glob com negação/braces; retorna `PipeStream` |
+| `dest(directory, flatten?, preserve_mode?, preserve_mtime?)` | Transform que escreve arquivos no disco |
+| `series(...tasks)` / `parallel(...tasks)` | Composição sequencial/paralela (aninhável) |
+| `watch(patterns, ...tasks, debounce?, ignore?, initial?, background?)` | Monitora arquivos com fila e debounce |
+| `cmd(line, check?, cwd?, env?, timeout?)` | Executa comando da CLI; falha levanta `CommandError` por padrão |
+| `TaskOption` | Especifica tipo/default/required/choices de uma opção de task |
+| `concat(filename)` | Transform de stream que concatena arquivos |
+| `register_transform` | Registra um transform nomeado para `pipe("nome")` |
+
+`@task` aceita funções `async`; `parallel` executa em threads e propaga exceções.
+Tasks com `inputs`/`outputs` usam `.crivonansky/run-cache.json` (mtime + tamanho;
+`TaskCache(use_hash=True)` para SHA-256). Eventos de execução são gravados em
+`state/workspace/dev/runs/*.jsonl`. Packs podem publicar tasks no entry point
+`crivonansky.run.tasks` e transforms em `crivonansky.run.transforms`.
+
+Referência completa: [`docs/task-runner.md`](docs/task-runner.md).
 
 ---
 
