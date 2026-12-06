@@ -560,6 +560,7 @@ def _run_workspaces(argv: list[str], options: dict):
         ok, data = _run_subprocess(
             [*clean, "--cwd", str(directory)],
             {**options, "task": options["task"]},
+            quiet=options["json"],
         )
         all_ok = all_ok and ok
         results.append(
@@ -581,7 +582,7 @@ def _run_workspaces(argv: list[str], options: dict):
     return all_ok, {"workspaces": results}
 
 
-def _run_subprocess(argv: list[str], options: dict):
+def _run_subprocess(argv: list[str], options: dict, *, quiet: bool = False):
     clean = [item for item in argv if item != "--subprocess"]
     command = [sys.executable, "-m", "crivonansky", "dev", "run", *clean]
     env = os.environ.copy()
@@ -597,14 +598,16 @@ def _run_subprocess(argv: list[str], options: dict):
     except OSError as exc:
         return False, {"error": str(exc), "task": options["task"], "subprocess": True}
 
-    if process.stdout:
-        print(process.stdout, end="")
-    if process.stderr:
-        print(process.stderr, end="")
+    if not quiet:
+        if process.stdout:
+            print(process.stdout, end="")
+        if process.stderr:
+            print(process.stderr, end="")
     return process.returncode == 0, {
         "task": options["task"],
         "subprocess": True,
         "returncode": process.returncode,
+        "output": process.stdout if quiet else "",
     }
 
 

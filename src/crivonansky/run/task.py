@@ -269,18 +269,22 @@ class TaskDefinition:
         return merged or None
 
     def _call_with_timeout(self, ctx: RunContext):
-        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="crivonansky-task") as pool:
-            future = pool.submit(self._call, ctx)
-            try:
-                return future.result(timeout=self.timeout)
-            except FuturesTimeoutError:
-                future.cancel()
-                raise TaskTimeoutError(
-                    f"task '{self.name}' excedeu {self.timeout:g}s",
-                    task=self.name,
-                ) from None
-            except Exception:
-                raise
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="crivonansky-task")
+        future = pool.submit(self._call, ctx)
+        try:
+            return future.result(timeout=self.timeout)
+        except FuturesTimeoutError:
+            future.cancel()
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise TaskTimeoutError(
+                f"task '{self.name}' excedeu {self.timeout:g}s",
+                task=self.name,
+            ) from None
+        except Exception:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        else:
+            pool.shutdown(wait=True)
 
     def _call(self, ctx: RunContext):
         if self.fn is None:
@@ -289,10 +293,18 @@ class TaskDefinition:
         kwargs = self._call_kwargs(ctx)
         result = self.fn(**kwargs)
         if inspect.isawaitable(result):
-            if self.timeout and self.timeout > 0:
-                result = _run_awaitable(asyncio.wait_for(result, timeout=self.timeout))
-            else:
-                result = _run_awaitable(result)
+            try:
+                if self.timeout and self.timeout > 0:
+                    result = _run_awaitable(
+                        asyncio.wait_for(result, timeout=self.timeout)
+                    )
+                else:
+                    result = _run_awaitable(result)
+            except (TimeoutError, asyncio.TimeoutError):
+                raise TaskTimeoutError(
+                    f"task '{self.name}' excedeu {self.timeout:g}s",
+                    task=self.name,
+                ) from None
         return result
 
     def default_option_values(self) -> dict[str, Any]:

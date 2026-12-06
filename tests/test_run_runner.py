@@ -238,8 +238,12 @@ def test_task_timeout(tmp_path, monkeypatch):
         monkeypatch,
     )
 
+    import time
+
+    started = time.monotonic()
     with pytest.raises(TaskTimeoutError, match="excedeu"):
         _run("slow")
+    assert time.monotonic() - started < 0.4
 
 
 def test_task_retries(tmp_path, monkeypatch):

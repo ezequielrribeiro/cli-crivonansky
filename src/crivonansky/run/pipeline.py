@@ -69,12 +69,12 @@ class PipeStream:
 
         return PipeStream(_chain())
 
-    def dest(self, directory: typing.Union[str, "typing.Any"], **options) -> "PipeStream":
+    def dest(self, directory: typing.Any, **options) -> "PipeStream":
         from crivonansky.run.dest import dest
 
         return self.pipe(dest(directory, **options))
 
-    def write(self, directory: typing.Union[str, "typing.Any"], **options) -> list[VinylFile]:
+    def write(self, directory: typing.Any, **options) -> list[VinylFile]:
         from crivonansky.run.dest import _write_file
 
         written: list[VinylFile] = []

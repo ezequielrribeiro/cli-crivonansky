@@ -37,14 +37,20 @@ class CommandExecutor:
         if not timeout or timeout <= 0:
             return run()
 
-        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="crivonansky-cmd") as pool:
-            future = pool.submit(run)
-            try:
-                return future.result(timeout=timeout)
-            except FuturesTimeoutError:
-                future.cancel()
-                self.last_result = (False, {"error": f"timeout após {timeout:g}s"})
-                return f"[red]Comando excedeu {timeout:g}s[/red]"
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="crivonansky-cmd")
+        future = pool.submit(run)
+        try:
+            return future.result(timeout=timeout)
+        except FuturesTimeoutError:
+            future.cancel()
+            pool.shutdown(wait=False, cancel_futures=True)
+            self.last_result = (False, {"error": f"timeout após {timeout:g}s"})
+            return f"[red]Comando excedeu {timeout:g}s[/red]"
+        except Exception:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        else:
+            pool.shutdown(wait=True)
 
     def execute_args(self, argv: list[str]):
         """Executa a partir de uma lista de argumentos, sem passar por shlex.

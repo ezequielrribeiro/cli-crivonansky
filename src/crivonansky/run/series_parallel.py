@@ -6,7 +6,7 @@ import concurrent.futures
 import typing
 
 from crivonansky.run.context import RunContext, as_context
-from crivonansky.run.errors import TaskError
+from crivonansky.run.errors import TaskCancelled, TaskError
 from crivonansky.run.task_registry import TaskRegistry
 
 
@@ -44,6 +44,8 @@ class Composite:
                     ok = False
                     if not ctx.continue_on_error:
                         return False
+            except TaskCancelled:
+                raise
             except Exception as exc:  # noqa: BLE001 - continue_on_error
                 if not ctx.continue_on_error:
                     raise
@@ -86,6 +88,8 @@ class Composite:
                             for pending in futures:
                                 pending.cancel()
                             return False
+                except TaskCancelled:
+                    raise
                 except Exception as exc:  # noqa: BLE001 - agrega e decide abaixo
                     ok = False
                     errors.append(exc)
