@@ -1,5 +1,11 @@
 """``/dev run``: executa tasks do ``runfile.py``."""
 
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from crivonansky.run.api import get_registry
@@ -50,29 +56,189 @@ def down():
 @task
 def default():
     """Task padrao (executada com /dev run)"""
-    build()
+    return build()
 '''
 
+_USAGE = (
+    "[run] [--task <nome>] [--watch] [--watch-background] [--watch-pattern <glob>]...\n"
+    "       [--dry-run] [--continue] [--json] [--cwd <dir>] [--runfile <arquivo>]\n"
+    "       [--no-cache] [--force] [--subprocess] [--option chave=valor]...\n"
+    "       list [--json]\n"
+    "       init"
+)
 
-def run(pack, parsed):
-    executor = getattr(pack.context, "executor", None)
-    action = parsed.action
-
-    if action == "list":
-        return _list_tasks(executor)
-    if action == "init":
-        return _init_runfile()
-
-    return _run_task(
-        executor,
-        parsed["task"],
-        watch=parsed["watch"],
-        watch_background=parsed["watch_background"],
-    )
+_FLAGS = {
+    "watch",
+    "watch-background",
+    "dry-run",
+    "continue",
+    "json",
+    "no-cache",
+    "force",
+    "subprocess",
+}
+_VALUES = {"task", "watch-pattern", "cwd", "runfile", "option", "param"}
 
 
-def _list_tasks(executor):
-    loaded = load_runfile(executor)
+class _ArgError(ValueError):
+    def __init__(self, message: str, kind: str = "invalid_value"):
+        super().__init__(message)
+        self.kind = kind
+
+
+def run(pack, argv):
+    try:
+        options = _parse(argv)
+    except _ArgError as exc:
+        print(f"[red]{exc}[/red]")
+        return False, {"error": str(exc), "kind": exc.kind}
+
+    previous = Path.cwd()
+    cwd = options["cwd"]
+    if cwd:
+        target = Path(cwd)
+        if not target.is_absolute():
+            target = previous / target
+        if not target.is_dir():
+            return False, {"error": f"diretório inexistente: {cwd}", "kind": "invalid_value"}
+        os.chdir(target)
+
+    try:
+        if options["action"] == "init":
+            return _init_runfile()
+
+        if options["action"] == "run" and options["subprocess"]:
+            if os.environ.get("CRIVONANSKY_RUN_CHILD") != "1":
+                return _run_subprocess(argv, options)
+
+        if options["action"] == "list":
+            return _list_tasks(
+                getattr(pack.context, "executor", None),
+                options["runfile"],
+                json_output=options["json"],
+            )
+
+        return _run_task(
+            getattr(pack.context, "executor", None),
+            options["task"],
+            options=options["task_options"],
+            runfile=options["runfile"],
+            watch=options["watch"],
+            watch_background=options["watch_background"],
+            watch_patterns=options["watch_patterns"],
+            dry_run=options["dry_run"],
+            continue_on_error=options["continue"],
+            json_output=options["json"],
+            no_cache=options["no_cache"],
+            force=options["force"],
+        )
+    finally:
+        if cwd:
+            os.chdir(previous)
+
+
+def _parse(argv: list[str]) -> dict:
+    args = list(argv)
+    action = "run"
+
+    if args and not args[0].startswith("-"):
+        first = args.pop(0)
+        if first in ("run", "list", "init"):
+            action = first
+        else:
+            raise _ArgError(
+                f"argumento inesperado: {first} (use --task {first})",
+                kind="invalid_action",
+            )
+
+    values = {
+        "action": action,
+        "task": "default",
+        "watch": False,
+        "watch_background": False,
+        "watch_patterns": [],
+        "dry_run": False,
+        "continue": False,
+        "json": False,
+        "cwd": None,
+        "runfile": None,
+        "no_cache": False,
+        "force": False,
+        "subprocess": False,
+        "task_options": {},
+    }
+
+    index = 0
+    while index < len(args):
+        token = args[index]
+        if token == "--":
+            rest = args[index + 1 :]
+            if rest:
+                raise _ArgError(f"argumento inesperado: {rest[0]}", kind="unexpected_argument")
+            break
+        if not token.startswith("--"):
+            raise _ArgError(f"argumento inesperado: {token}", kind="unexpected_argument")
+        if token == "--":
+            break
+
+        name, equals, inline = token[2:].partition("=")
+        negative = False
+        if name.startswith("no-") and name[3:] in _FLAGS:
+            name = name[3:]
+            negative = True
+
+        if name in _FLAGS:
+            if equals:
+                value = inline.strip().lower() in ("1", "true", "yes", "on", "y")
+            else:
+                value = not negative
+            key = name.replace("-", "_")
+            values[key] = value
+            index += 1
+            continue
+
+        if name in _VALUES:
+            if equals:
+                value = inline
+            else:
+                index += 1
+                if index >= len(args) or args[index].startswith("--"):
+                    raise _ArgError(f"valor ausente para --{name}", kind="missing_value")
+                value = args[index]
+            if name == "task":
+                values["task"] = value
+            elif name == "watch-pattern":
+                values["watch_patterns"].append(value)
+            elif name == "cwd":
+                values["cwd"] = value
+            elif name == "runfile":
+                values["runfile"] = value
+            elif name in ("option", "param"):
+                key, sep, val = str(value).partition("=")
+                if not sep or not key:
+                    raise _ArgError(
+                        f"--{name} espera chave=valor: {value!r}", kind="invalid_value"
+                    )
+                values["task_options"][key] = val
+            index += 1
+            continue
+
+        # Opção específica da task: --env prod, --env=prod, --force=false.
+        key = name.replace("-", "_")
+        if equals:
+            values["task_options"][key] = inline
+        elif index + 1 < len(args) and not args[index + 1].startswith("--"):
+            index += 1
+            values["task_options"][key] = args[index]
+        else:
+            values["task_options"][key] = not negative
+        index += 1
+
+    return values
+
+
+def _list_tasks(executor, runfile=None, *, json_output: bool = False):
+    loaded = load_runfile(executor, runfile)
     if not loaded:
         print("[yellow]Nenhum runfile.py encontrado[/yellow]")
         print("Crie um com: /dev run init")
@@ -81,21 +247,61 @@ def _list_tasks(executor):
     registry = get_registry()
     tasks = registry.all()
 
+    details = []
+    for name, task_def in sorted(tasks.items()):
+        details.append(
+            {
+                "name": name,
+                "description": task_def.description,
+                "deps": list(task_def.deps),
+                "options": {
+                    key: {
+                        "type": option.type,
+                        "required": option.required,
+                        "default": option.default_value() if option.has_default else None,
+                    }
+                    for key, option in task_def.options.items()
+                },
+                "inputs": list(task_def.inputs),
+                "outputs": list(task_def.outputs),
+                "retries": task_def.retries,
+                "timeout": task_def.timeout,
+            }
+        )
+
+    if json_output:
+        print(json.dumps({"tasks": details}, indent=2, ensure_ascii=False))
+        return True, {"tasks": sorted(tasks.keys()), "details": details}
+
     if not tasks:
         print("[yellow]Nenhuma task registrada no runfile.py[/yellow]")
-        return True, {"tasks": []}
+        return True, {"tasks": [], "details": []}
 
     print("[green]Tasks disponiveis:[/green]")
-    for name, task_def in sorted(tasks.items()):
-        desc = f" — {task_def.description}" if task_def.description else ""
-        deps = f" [deps: {', '.join(task_def.deps)}]" if task_def.deps else ""
-        print(f"  {name}{deps}{desc}")
+    for item in details:
+        deps = f" [deps: {', '.join(item['deps'])}]" if item["deps"] else ""
+        desc = f" — {item['description']}" if item["description"] else ""
+        print(f"  {item['name']}{deps}{desc}")
 
-    return True, {"tasks": sorted(tasks.keys())}
+    return True, {"tasks": sorted(tasks.keys()), "details": details}
 
 
-def _run_task(executor, task_name, watch=False, watch_background=False):
-    loaded = load_runfile(executor)
+def _run_task(
+    executor,
+    task_name,
+    *,
+    options=None,
+    runfile=None,
+    watch=False,
+    watch_background=False,
+    watch_patterns=None,
+    dry_run=False,
+    continue_on_error=False,
+    json_output=False,
+    no_cache=False,
+    force=False,
+):
+    loaded = load_runfile(executor, runfile)
     if not loaded:
         print("[red]Arquivo runfile.py nao encontrado[/red]")
         print("Crie um com: /dev run init")
@@ -103,39 +309,141 @@ def _run_task(executor, task_name, watch=False, watch_background=False):
 
     registry = get_registry()
     task_def = registry.get(task_name)
-
     if task_def is None:
         print(f"[red]Task '{task_name}' nao encontrada[/red]")
         print()
-        _list_tasks(executor)
+        _list_tasks(executor, runfile)
         return False, {"error": f"task '{task_name}' não encontrada"}
 
-    label = "Executando task com watch:" if watch else "Executando task:"
-    print(f"[cyan]{label}[/cyan] {task_name}")
-    context = RunContext(registry)
+    try:
+        resolved_options = task_def.coerce_options(options or {})
+    except ValueError as exc:
+        print(f"[red]{exc}[/red]")
+        return False, {"error": str(exc), "kind": "invalid_value"}
+
+    cache = None
+    if not no_cache:
+        from crivonansky.run.cache import TaskCache
+
+        cache = TaskCache()
+        if force:
+            cache.invalidate(task_name)
+
+    if not json_output:
+        label = "Executando task com watch:" if watch else "Executando task:"
+        print(f"[cyan]{label}[/cyan] {task_name}")
+
+    from crivonansky.run.events import CompositeSink, JsonlEventLogger
+
+    logger = JsonlEventLogger()
+    event_sink = CompositeSink(logger, _event_sink(json_output))
+
+    context = RunContext(
+        registry,
+        dry_run=dry_run,
+        continue_on_error=continue_on_error,
+        options=resolved_options,
+        cache=cache,
+        event_sink=event_sink,
+    )
+
+    from crivonansky.run.context import reset_active_context, set_active_context
+
+    token = set_active_context(context)
     try:
         ok = task_def.run(context)
-        result = {"task": task_name}
-        if not ok:
-            print(f"[red]Task '{task_name}' falhou[/red]")
-            return False, result
-        if watch:
-            from crivonansky.run.watcher import WatchHandle
-
-            patterns = task_def.inputs or ["**/*"]
-            handle = WatchHandle(
-                patterns,
-                (task_name,),
-                ignore=None,
-                initial=False,
-                registry=registry,
-            )
-            handle.start(block=not watch_background)
-            result["watch"] = handle.status()
-        return True, result
     except Exception as exc:  # noqa: BLE001 - reportar e devolver falha
-        print(f"[red]Erro na task '{task_name}': {exc}[/red]")
-        return False, {"task": task_name, "error": str(exc)}
+        if not json_output:
+            print(f"[red]Erro na task '{task_name}': {exc}[/red]")
+        return False, {
+            "task": task_name,
+            "error": str(exc),
+            "events": [event.as_dict() for event in context.events],
+        }
+    finally:
+        reset_active_context(token)
+
+    result = {"task": task_name, "run_log": str(logger.path)}
+    if json_output:
+        result.update(
+            {
+                "success": bool(ok),
+                "events": [event.as_dict() for event in context.events],
+                "duration_ms": round(context.elapsed * 1000, 1),
+            }
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif not ok:
+        print(f"[red]Task '{task_name}' falhou[/red]")
+
+    if not ok:
+        return False, result
+
+    if watch:
+        from crivonansky.run.watcher import WatchHandle
+
+        patterns = watch_patterns or task_def.inputs or ["**/*"]
+        handle = WatchHandle(
+            patterns,
+            (task_name,),
+            ignore=None,
+            initial=False,
+            registry=registry,
+            event_sink=event_sink,
+        )
+        handle.start(block=not watch_background)
+        result["watch"] = handle.status()
+
+    return True, result
+
+
+def _event_sink(json_output: bool):
+    if json_output:
+        return None
+
+    def sink(event):
+        if event.status not in ("failed", "retry", "skipped"):
+            return
+        line = f"[run] {event.task}: {event.status}"
+        if event.error:
+            line += f" ({event.error})"
+        try:
+            from crivonansky.packs.progress import publish
+
+            if publish(line):
+                return
+        except Exception:  # noqa: BLE001
+            pass
+        print(line)
+
+    return sink
+
+
+def _run_subprocess(argv: list[str], options: dict):
+    clean = [item for item in argv if item != "--subprocess"]
+    command = [sys.executable, "-m", "crivonansky", "dev", "run", *clean]
+    env = os.environ.copy()
+    env["CRIVONANSKY_RUN_CHILD"] = "1"
+    try:
+        process = subprocess.run(
+            command,
+            cwd=str(Path.cwd()),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+    except OSError as exc:
+        return False, {"error": str(exc), "task": options["task"], "subprocess": True}
+
+    if process.stdout:
+        print(process.stdout, end="")
+    if process.stderr:
+        print(process.stderr, end="")
+    return process.returncode == 0, {
+        "task": options["task"],
+        "subprocess": True,
+        "returncode": process.returncode,
+    }
 
 
 def _init_runfile():
@@ -151,3 +459,6 @@ def _init_runfile():
     except Exception as exc:  # noqa: BLE001 - reportar e devolver falha
         print(f"[red]Erro ao criar runfile.py: {exc}[/red]")
         return False, {"error": str(exc)}
+
+
+__all__ = ["run", "_parse", "_run_task", "_list_tasks", "_USAGE"]

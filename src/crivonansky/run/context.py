@@ -8,12 +8,27 @@ detectar ciclos, eventos, opções, cache e cancelamento). Ele é passado para
 
 from __future__ import annotations
 
+import contextvars
 import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from crivonansky.run.errors import TaskCancelled
+
+_ACTIVE_CONTEXT = contextvars.ContextVar("crivonansky_active_run", default=None)
+
+
+def get_active_context() -> "RunContext | None":
+    return _ACTIVE_CONTEXT.get()
+
+
+def set_active_context(context: "RunContext"):
+    return _ACTIVE_CONTEXT.set(context)
+
+
+def reset_active_context(token) -> None:
+    _ACTIVE_CONTEXT.reset(token)
 
 
 @dataclass

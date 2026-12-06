@@ -108,7 +108,7 @@ def test_dev_run_executes_a_task(executor, tmp_path, monkeypatch):
     ok, data, _ = _run(executor, "/dev run --task harmless")
 
     assert ok is True
-    assert data == {"task": "harmless"}
+    assert data["task"] == "harmless"
 
 
 def test_dev_run_watch_flag(executor, tmp_path, monkeypatch):

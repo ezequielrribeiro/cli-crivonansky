@@ -3,6 +3,8 @@ from pathlib import Path
 
 from crivonansky.run import task, series
 
+# O overlay local (runfile.local.py) é carregado pelo loader, não por este arquivo.
+
 
 SCRIPT_DIR = Path(__file__).resolve().parent / "scripts" / "maintenance"
 FIXTURE_DIR = (
@@ -80,13 +82,3 @@ def default():
     """Task padrao (executada com /dev run)"""
     return maintenance()
 
-
-# Tarefas do ambiente local (arquivo nao versionado; veja .gitignore).
-# O arquivo pode importar de crivonansky.run e sobrescrever tasks deste runfile.
-_LOCAL_RUNFILE = Path(__file__).with_name("runfile.local.py")
-if _LOCAL_RUNFILE.exists():
-    try:
-        _local_source = _LOCAL_RUNFILE.read_text(encoding="utf-8-sig")
-        exec(compile(_local_source, str(_LOCAL_RUNFILE), "exec"), globals())
-    except Exception as exc:  # noqa: BLE001 - o runfile principal continua valido
-        print(f"runfile.local.py: {exc}")

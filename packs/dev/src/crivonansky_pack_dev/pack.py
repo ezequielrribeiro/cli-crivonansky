@@ -1,6 +1,6 @@
 """Pack ``/dev``: tasks do runfile, git e scaffold de packs."""
 
-from crivonansky.packs.args import Action, Option
+from crivonansky.packs.args import Option
 from crivonansky.packs.manifest import PackManifest, SubCommand
 
 PACK = PackManifest(
@@ -8,27 +8,13 @@ PACK = PackManifest(
     DESCRIPTION="Tasks do runfile, comandos git e scaffolds",
     SUBS={
         "run": SubCommand(
-            "",
+            "[run] [--task <nome>] [--watch] [--watch-background] "
+            "[--watch-pattern <glob>]... [--dry-run] [--continue] [--json] "
+            "[--cwd <dir>] [--runfile <arquivo>] [--no-cache] [--force] "
+            "[--subprocess] [--option chave=valor]... | list [--json] | init",
             "crivonansky_pack_dev.handlers.run:run",
             "Executa tasks do runfile.py",
-            default_action="run",
-            actions=(
-                Action(
-                    "run",
-                    "Executa uma task",
-                    options=(
-                        Option("task", default="default", metavar="nome"),
-                        Option("watch", type="bool", help="Executa em modo watch"),
-                        Option(
-                            "watch-background",
-                            type="bool",
-                            help="Inicia o watch em background e retorna",
-                        ),
-                    ),
-                ),
-                Action("list", "Lista as tasks registradas"),
-                Action("init", "Cria um runfile.py de exemplo"),
-            ),
+            passthrough=True,
         ),
         "git": SubCommand(
             "",
