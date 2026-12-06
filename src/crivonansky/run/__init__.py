@@ -19,6 +19,12 @@ from crivonansky.run.errors import (
     TaskFailed,
     TaskTimeoutError,
 )
+from crivonansky.run.integrations import (
+    mapper_brief,
+    mapper_run,
+    mapper_skeleton,
+    mapper_verify,
+)
 from crivonansky.run.options import TaskOption, coerce_options, normalize_options
 from crivonansky.run.pipeline import PipeStream
 from crivonansky.run.series_parallel import parallel, series
@@ -49,6 +55,10 @@ __all__ = [
     "TaskTimeoutError",
     "TaskCancelled",
     "CommandError",
+    "mapper_run",
+    "mapper_skeleton",
+    "mapper_verify",
+    "mapper_brief",
     "rename",
     "replace",
     "filter",

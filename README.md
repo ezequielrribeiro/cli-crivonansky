@@ -514,6 +514,7 @@ passadas como `--env prod` (quando não colidem com flags globais) ou
 | `TaskOption` | Especifica tipo/default/required/choices de uma opção de task |
 | `concat(filename)` | Transform de stream que concatena arquivos |
 | `register_transform` | Registra um transform nomeado para `pipe("nome")` |
+| `mapper_run` / `mapper_skeleton` / `mapper_verify` / `mapper_brief` | Helpers para tasks que atualizam/consultam o mapper |
 
 `@task` aceita funções `async`; `parallel` executa em threads e propaga exceções.
 Tasks com `inputs`/`outputs` usam `.crivonansky/run-cache.json` (mtime + tamanho;

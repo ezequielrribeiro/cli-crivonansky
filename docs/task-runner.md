@@ -191,6 +191,20 @@ Packs podem publicar tasks no entry point `crivonansky.run.tasks`. O objeto pode
 ser uma função `register(registry)`, um objeto com `register`, um dicionário
 `name -> TaskDefinition` ou um módulo com `TASKS`.
 
+### Mapper
+
+```python
+from crivonansky.run import mapper_skeleton, mapper_verify, mapper_brief
+
+@task
+def refresh_map():
+    mapper_skeleton(project="cli-crivonansky")
+    return mapper_verify(project="cli-crivonansky")
+```
+
+`mapper_run(task, project=..., **params)` monta e executa
+`/mapper run <task>` pelo `cmd()`, respeitando a política e o check de falha.
+
 ## CLI e MCP
 
 ```text
