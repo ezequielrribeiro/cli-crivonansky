@@ -38,8 +38,10 @@ irm https://github.com/ezequielrribeiro/cli-crivonansky/releases/latest/download
 ```
 
 O instalador baixa o uv, provisiona Python, instala o wheel com `uv tool install`,
-instala os packs, deixa `crivonansky` no PATH e integra a skill + MCP lite nos
-quatro agentes suportados. Abra um terminal novo e rode:
+instala os packs, deixa `crivonansky` no PATH e integra a **skill via CLI** nos
+quatro agentes suportados. O MCP não é configurado por padrão; ele é opcional
+para quem quer conectar um agente/sistema que fale MCP. Abra um terminal novo e
+rode:
 
 ```powershell
 crivonansky --version
@@ -52,14 +54,18 @@ Para instalar a partir de um bundle local, use
 ## Integração com agentes
 
 ```text
-crivonansky setup --agents auto --mcp lite
+crivonansky setup --agents auto
 crivonansky skill install --agent auto
 crivonansky skill list
 ```
 
-Suportados nesta versão: OpenCode, Claude Code, Codex e omp (oh-my-pi). O MCP lite
-expõe `crivonansky_execute` + `crivonansky_help`; `--mcp full` acrescenta o
-catálogo, `--mcp off` remove o servidor.
+Suportados nesta versão: OpenCode, Claude Code, Codex e omp (oh-my-pi). A
+integração padrão é **CLI + skill**; o MCP fica desativado. O `setup` aceita
+`--mcp lite|full` apenas para quem precisa de MCP, e `crivonansky mcp remove`
+desativa o servidor de um agente.
+
+Packs podem trazer skills adicionais (`crivonansky-<pack>`), instaladas ao lado
+da skill principal do Crivonansky.
 
 ## Distribuição
 
@@ -84,11 +90,13 @@ crivonansky update --all
 crivonansky update --rollback
 ```
 
-`--all` atualiza núcleo, packs, skill e MCP; `--rollback` volta apenas à versão
-imediatamente anterior. No Windows, o núcleo é trocado por um helper destacado.
+`--all` atualiza núcleo, packs e skill; a configuração de MCP existente não é
+alterada. `--rollback` volta apenas à versão imediatamente anterior. No Windows,
+o núcleo é trocado por um helper destacado.
 
-Para criar um pack próprio: `/dev plugin --name <nome>` gera o pacote e
-`/dev pack --name <nome>` gera o `.crivopack`.
+Para criar um pack próprio: `/dev plugin --name <nome>` gera o pacote, a skill
+adicional `skills/crivonansky-<nome>/SKILL.md` e o `/dev pack --name <nome>`
+gera o `.crivopack`.
 
 ## Desenvolvimento
 
@@ -580,13 +588,15 @@ Note que cada requisição cria um executor **novo** (via `crivonansky/factory.p
 
 ---
 
-## MCP (OpenCode)
+## MCP (opcional)
+
+A integração padrão dos agentes é **CLI + skill**; o MCP fica desativado a menos
+que o usuário peça para conectar um agente/sistema que fale MCP.
 
 O entry point instalado é `crivonansky-mcp` (`crivonansky.mcp.server:main`).
-O padrão é **lite**: `crivonansky_help` e `crivonansky_execute`. A skill instrui
-o agente a usar o MCP lite primeiro e o CLI como fallback. `--full` acrescenta
-`crivonansky_commands` e os atalhos `crivonansky_map_*`; o catálogo aceita
-`summary=true` para economizar contexto.
+Quando habilitado, o padrão é **lite**: `crivonansky_help` e
+`crivonansky_execute`. `--full` acrescenta `crivonansky_commands` e os atalhos
+`crivonansky_map_*`; o catálogo aceita `summary=true` para economizar contexto.
 
 | Ferramenta | Função |
 |---|---|
@@ -634,8 +644,14 @@ Exemplo de configuração (`.opencode/opencode.jsonc`):
 }
 ```
 
-O `crivonansky setup` gera essa configuração automaticamente para os quatro
-agentes suportados. `--full` troca para o modo completo; `--mcp off` remove.
+O MCP não é gerado pelo `crivonansky setup` por padrão. Para habilitar num
+agente/sistema específico:
+
+```powershell
+crivonansky mcp config --agent opencode --mode lite
+crivonansky mcp config --agent opencode --mode full
+crivonansky mcp remove --agent all
+```
 
 - Leituras rodam direto; `write` exige `mcp.allow_write` (ou
   `CRIVONANSKY_ALLOW_WRITE=1`); `destructive` exige `mcp.allow_destructive`.
@@ -655,8 +671,9 @@ A fonte canônica fica em
 checkout mantém uma cópia em
 [`.opencode/skills/crivonansky`](.opencode/skills/crivonansky). A skill ensina o
 agente a descobrir a instalação em runtime, operar o CLI, resolver o projeto do
-`/mapper`, respeitar a política `read`/`write`/`destructive`/`denied` e criar
-packs. `crivonansky setup` instala nos agentes suportados.
+`/mapper`, respeitar a política de escrita e criar packs. `crivonansky setup`
+instala nos agentes suportados. Packs com `skills` no manifesto produzem skills
+adicionais (`crivonansky-<pack>`), anexadas ao lado da skill principal.
 
 O script
 [`scripts/discover.py`](.opencode/skills/crivonansky/scripts/discover.py)
@@ -677,8 +694,10 @@ sendo a referência para navegação de código.
 /dev plugin --name meu-comando
 ```
 
-Isso cria `commands/packs/meu_comando/` (`pack.py` + `handlers/main.py`) com o
-subcomando `run`. Reinicie a CLI para usar o novo comando.
+Isso cria `packs/meu-comando/` (`pack.py` + `handlers/main.py`) com o
+subcomando `run` e a skill adicional `skills/crivonansky-meu-comando/SKILL.md`.
+A skill é anexada à skill principal do Crivonansky quando o pack é instalado e
+os agentes já estão integrados. Reinicie a CLI para usar o novo comando.
 
 ### Manualmente
 

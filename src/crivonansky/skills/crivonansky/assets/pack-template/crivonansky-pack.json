@@ -7,5 +7,6 @@
   "description": "Descreva o que este pack faz",
   "runtime": "",
   "requirements": "requirements.txt",
+  "skills": ["crivonansky-exemplo"],
   "source_root": "src"
 }

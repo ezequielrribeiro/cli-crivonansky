@@ -86,6 +86,46 @@ def test_mcp_config_codex_toml(tmp_path, monkeypatch):
     assert "crivonansky" in text
 
 
+def test_mcp_remove_deletes_the_server(tmp_path, monkeypatch):
+    home = _home(tmp_path, monkeypatch)
+    mcp_config.configure("opencode", mode="lite", scope="user")
+    result = mcp_config.remove("opencode", scope="user")
+    assert result["action"] == "remove"
+    data = json.loads((home / ".config" / "opencode" / "opencode.json").read_text(encoding="utf-8"))
+    assert "crivonansky" not in (data.get("mcp") or {}).get("servers", {})
+
+
+def test_install_skill_attaches_pack_skills(tmp_path, monkeypatch):
+    home = _home(tmp_path, monkeypatch)
+    packs = tmp_path / "packs"
+    pack = packs / "demo"
+    (pack / "skills" / "crivonansky-demo").mkdir(parents=True)
+    (pack / "crivonansky-pack.json").write_text(
+        json.dumps(
+            {
+                "command": "demo",
+                "skills": ["crivonansky-demo"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (pack / "skills" / "crivonansky-demo" / "SKILL.md").write_text(
+        "---\nname: crivonansky-demo\ndescription: demo\n---\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CRIVONANSKY_PACKS", str(packs))
+
+    result = install_skill("opencode", scope="user")
+    dest = home / ".config" / "opencode" / "skills"
+
+    assert result["extras"] == ["crivonansky-demo"]
+    assert (dest / "crivonansky" / "SKILL.md").is_file()
+    assert (dest / "crivonansky-demo" / "SKILL.md").is_file()
+
+    remove_skill("opencode", scope="user")
+    assert not (dest / "crivonansky-demo").exists()
+
+
 def test_skill_source_has_plugin_reference():
     source = skill_source()
     assert (source / "SKILL.md").is_file()

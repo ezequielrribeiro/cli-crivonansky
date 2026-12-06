@@ -5,8 +5,11 @@ from crivonansky.integration.skills import (
     install_skill,
     installed_agents,
     list_skills,
+    pack_skill_sources,
+    remove_pack_skills,
     remove_skill,
     skill_source,
+    sync_pack_skills,
 )
 
 __all__ = [
@@ -15,8 +18,11 @@ __all__ = [
     "install_skill",
     "installed_agents",
     "list_skills",
+    "pack_skill_sources",
     "registry",
+    "remove_pack_skills",
     "remove_skill",
     "resolve_agents",
     "skill_source",
+    "sync_pack_skills",
 ]

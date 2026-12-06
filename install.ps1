@@ -16,7 +16,8 @@ param(
     [string]$Version = "",
     [string]$From = "",
     [string]$Agents = "auto",
-    [string]$Mcp = "lite",
+    # MCP é opcional. O padrão integra apenas a skill + CLI.
+    [string]$Mcp = "off",
     [switch]$NoSkill,
     [switch]$DryRun
 )

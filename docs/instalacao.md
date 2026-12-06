@@ -34,7 +34,7 @@ O instalador:
 5. adiciona o binário ao **PATH do usuário**;
 6. baixa e instala os packs;
 7. roda `crivonansky migrate`;
-8. integra a skill e o **MCP lite** nos agentes detectados;
+8. integra a **skill via CLI** nos agentes detectados (MCP desativado por padrão);
 9. roda `crivonansky doctor`.
 
 Abra um terminal novo e confira:
@@ -58,10 +58,11 @@ Esta versão suporta exatamente quatro agentes:
 | Codex | `~/.agents/skills/crivonansky` | `~/.codex/config.toml` |
 | omp (oh-my-pi) | `~/.omp/agent/skills/crivonansky` | `~/.omp/agent/mcp.json` |
 
-O `setup` detecta os agentes presentes e instala a skill + MCP lite:
+O `setup` detecta os agentes presentes e instala a skill (integração via CLI).
+O MCP é opcional e fica desativado por padrão:
 
 ```powershell
-crivonansky setup --agents auto --mcp lite
+crivonansky setup --agents auto
 ```
 
 Opções:
@@ -70,8 +71,8 @@ Opções:
 crivonansky setup --agents all
 crivonansky setup --agents opencode,claude
 crivonansky setup --agents codex --scope project --root .
-crivonansky setup --mcp full
-crivonansky setup --mcp off
+crivonansky setup --mcp lite          # opcional: habilita MCP
+crivonansky setup --mcp full          # opcional: MCP + catálogo
 crivonansky setup --dry-run
 ```
 
@@ -84,12 +85,18 @@ crivonansky skill list
 crivonansky skill remove --agent opencode
 ```
 
-O **MCP lite** expõe `crivonansky_execute` e `crivonansky_help`. A skill instrui
-o agente a usar o MCP lite **primeiro** e o CLI apenas como fallback (quando o
-agente não tem MCP ou as ferramentas não estão disponíveis). Use `--mcp full`
-para acrescentar o catálogo `commands` (com `summary=true` para economizar
-contexto). `--mcp off` remove o servidor; a skill continua funcionando via CLI,
-mas sem a política do MCP.
+A integração padrão é **CLI + skill**; o MCP não é configurado. Para conectar um
+agente/sistema que fale MCP, habilite explicitamente:
+
+```powershell
+crivonansky mcp config --agent opencode --mode lite
+crivonansky mcp config --agent opencode --mode full
+crivonansky mcp remove --agent all
+```
+
+O **MCP lite** expõe `crivonansky_execute` e `crivonansky_help`; o modo `full`
+acrescenta o catálogo `commands` (com `summary=true` para economizar contexto).
+Sem MCP, a skill continua funcionando via CLI.
 
 ### Caminhos de projeto
 
@@ -114,7 +121,8 @@ crivonansky update --rollback
 
 - `--check` compara a versão atual com `release.json` e devolve `2` quando há
   atualização.
-- `--all` atualiza núcleo, packs, skill e MCP; `state/workspace` é preservado.
+- `--all` atualiza núcleo, packs e skill; a configuração de MCP existente é
+  preservada (use `crivonansky mcp remove` para desativar).
 - `--rollback` volta **apenas para a versão imediatamente anterior**.
 - No Windows, o núcleo é substituído por um helper destacado; feche/reconecte o
   agente ao final.
@@ -150,9 +158,10 @@ instalador já inclui essas dependências no `uv tool install`.
    crivonansky /dev plugin --name meu-pack --root ~/crivonansky-packs
    ```
 
-   Ou copie `assets/pack-template` da skill (quando `/dev` não estiver
-   instalado).
-3. Implemente `pack.py` e `handlers/`.
+   O scaffold cria também `skills/crivonansky-meu-pack/SKILL.md`, anexada à
+   skill principal do Crivonansky. Ou copie `assets/pack-template` da skill
+   (quando `/dev` não estiver instalado).
+3. Implemente `pack.py`, `handlers/` e ajuste a skill adicional.
 4. Teste:
 
    ```text

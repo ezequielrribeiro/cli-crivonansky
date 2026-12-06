@@ -63,3 +63,15 @@ def test_meta_valida_runtime():
 
     assert PackMeta.from_mapping(meta.to_dict()) == meta
     assert meta.requirements == "requirements.txt"
+
+
+def test_meta_valida_skills():
+    with pytest.raises(PackMetaError):
+        PackMeta(command="demo", skills=("Demo",))
+
+    meta = PackMeta(command="demo", skills=("crivonansky-demo",))
+
+    assert PackMeta.from_mapping(meta.to_dict()) == meta
+    assert PackMeta.from_mapping({"command": "demo", "skills": "crivonansky-demo"}).skills == (
+        "crivonansky-demo",
+    )

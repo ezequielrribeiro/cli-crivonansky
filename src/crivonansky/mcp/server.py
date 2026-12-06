@@ -14,7 +14,9 @@ As restrições são globais (seção ``mcp`` do ``crivonansky.json``): intents
 saída, redact e log opcional. O servidor não importa o pack de mapeamento no
 boot; o catálogo vem do registry dos packs.
 
-Configuração no OpenCode (``.opencode/opencode.jsonc``)::
+MCP é opcional: a integração padrão dos agentes é CLI + skill. Quando habilitado
+(``crivonansky mcp config``), a configuração no OpenCode
+(``.opencode/opencode.jsonc``) fica::
 
     {
       "mcp": {

@@ -70,6 +70,25 @@ def _forget(command: str) -> None:
         _write_index(data)
 
 
+def _sync_pack_skills() -> None:
+    """Anexa as skills extras do pack aos agentes já integrados (best effort)."""
+    try:
+        from crivonansky.integration.skills import sync_pack_skills
+
+        sync_pack_skills()
+    except Exception:  # noqa: BLE001 - integração com agentes é opcional
+        pass
+
+
+def _remove_pack_skills(command: str) -> None:
+    try:
+        from crivonansky.integration.skills import remove_pack_skills
+
+        remove_pack_skills(command)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 # --------------------------------------------------------------------------- #
 # utilitários
 # --------------------------------------------------------------------------- #
@@ -173,6 +192,11 @@ def _install_source(src: Path, *, force: bool) -> PackEntry:
 
     def write(tmp: Path) -> None:
         shutil.copytree(root, tmp, dirs_exist_ok=True)
+        # Skills extras ficam fora de ``source_root``; viajam no store para
+        # serem anexadas à skill principal do Crivonansky.
+        skills_dir = src / "skills"
+        if skills_dir.is_dir():
+            shutil.copytree(skills_dir, tmp / "skills", dirs_exist_ok=True)
         # No store o conteúdo já está na raiz: source_root deixa de valer.
         store_meta = meta.to_dict()
         store_meta["source_root"] = ""
@@ -285,6 +309,7 @@ def install(pack, parsed):
         return False, {"error": str(exc), "command": entry.command}
 
     _record(entry, ref)
+    _sync_pack_skills()
     print(f"✅ /{entry.command} instalado ({entry.origin}: {entry.source})")
     return True, {
         "command": entry.command,
@@ -325,6 +350,7 @@ def remove(pack, parsed):
     if entry.meta:
         _purge_modules(entry.meta.package)
     _forget(name)
+    _remove_pack_skills(name)
     pack_runtime.remove_venv(name)
     if parsed.get("purge"):
         shutil.rmtree(paths.pack_state_dir(name), ignore_errors=True)

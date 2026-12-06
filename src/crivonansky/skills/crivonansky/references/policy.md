@@ -5,15 +5,12 @@
 | Intent | Comportamento |
 |---|---|
 | `read` | executa direto |
-| `write` | exige aprovação/allow_write |
-| `destructive` | exige aprovação e allow_destructive |
-| `denied` | nunca executa pelo MCP |
+| `write` | exige aprovação do usuário |
+| `destructive` | exige aprovação explícita |
+| `denied` | nunca executa |
 
-O MCP classifica por `mcp.commands` → padrões embutidos → `mcp.default_intent`.
-Comando desconhecido nunca é `read`.
-
-Bloqueios fixos: `/docker shell`, `/dev run watch`/`--watch`/`--watch-background`, `/watcher run` e
-`/watcher {clip,folder} start`.
+A política é aplicada pelo MCP quando ele está configurado. Sem MCP, a skill
+continua exigindo aprovação antes de qualquer escrita pelo CLI.
 
 ## Config e estado
 
@@ -25,8 +22,13 @@ Bloqueios fixos: `/docker shell`, `/dev run watch`/`--watch`/`--watch-background
   `<state_dir>/workspace/mapper/<slug>`. Não edite `knowledge/`; regenere.
 - Hooks do mapper são instalados no git do workspace.
 
-## MCP lite
+## MCP (opcional)
 
-O `setup` configura `crivonansky-mcp --lite` (ferramentas `execute` e `help`).
-Use `--mcp full` para expor também o catálogo `commands`, ou `--mcp off` para
-remover o servidor. A skill continua funcionando via CLI.
+A integração padrão é **CLI + skill**. O `setup` não configura MCP. Para conectar
+um agente/sistema que fale MCP:
+
+```text
+<cli> mcp config --agent <id|all> --mode lite   # execute + help
+<cli> mcp config --agent <id|all> --mode full   # acrescenta o catálogo
+<cli> mcp remove --agent <id|all>               # desativa
+```

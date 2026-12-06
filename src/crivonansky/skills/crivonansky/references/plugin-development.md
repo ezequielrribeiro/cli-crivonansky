@@ -12,6 +12,9 @@ meu-pack/
 ├── crivonansky-pack.json
 ├── pyproject.toml
 ├── requirements.txt          # opcional (runtime="venv")
+├── skills/
+│   └── crivonansky-meu-pack/
+│       └── SKILL.md          # skill adicional do pack
 └── src/crivonansky_pack_meu_pack/
     ├── __init__.py
     ├── pack.py               # PackManifest
@@ -21,8 +24,9 @@ meu-pack/
 ```
 
 O manifesto declara `command`, `entry`, `api` (`>=2,<3`), `version`,
-`description` e, se necessário, `runtime: "venv"` + `requirements`.
-O handler sempre devolve `(sucesso, dados | None)`; nunca `None`.
+`description`, `skills` (nomes em `skills/`) e, se necessário,
+`runtime: "venv"` + `requirements`. O handler sempre devolve
+`(sucesso, dados | None)`; nunca `None`.
 
 ## Fluxo na distribuição
 
@@ -35,9 +39,11 @@ O handler sempre devolve `(sucesso, dados | None)`; nunca `None`.
    ```text
    <cli> /dev plugin --name meu-pack --root ~/crivonansky-packs
    ```
-   ou copie `assets/pack-template` e substitua `__NAME__`/`__PKG__`.
+   ou copie `assets/pack-template` e substitua `__NAME__`/`__PKG__`. O scaffold
+   também cria `skills/crivonansky-meu-pack/SKILL.md`.
 6. Implemente `pack.py` e `handlers/`; mantenha imports pesados dentro dos
-   handlers para a descoberta continuar barata.
+   handlers para a descoberta continuar barata. Ajuste a skill adicional para
+   documentar o uso do pack.
 7. Teste:
    ```text
    <cli> /pack install --ref ~/crivonansky-packs/meu-pack --force
@@ -50,6 +56,8 @@ O handler sempre devolve `(sucesso, dados | None)`; nunca `None`.
    ```
    ou `python -m crivonansky.crivopack <dir>`.
 9. Distribua o `.crivopack`; instale com `/pack install --ref <arquivo>`.
+10. A skill do pack (`crivonansky-<pack>`) é anexada à skill principal nos
+    agentes já integrados; `crivonansky skill install --force` reaplica tudo.
 
 ## Regras
 

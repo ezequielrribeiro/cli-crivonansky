@@ -23,4 +23,5 @@ command = "__NAME__"
 description = "Descreva o que este pack faz"
 api = ">=2,<3"
 runtime = ""
+skills = ["crivonansky-exemplo"]
 source_root = "src"

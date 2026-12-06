@@ -1,7 +1,8 @@
 # Comandos e receitas
 
-Use `<cli> /help` ou `crivonansky_help` para a assinatura completa. Abaixo, os
-comandos mais usados por agentes.
+Use `<cli> /help` (ou `<cli> <comando> --help`) para a assinatura completa.
+Abaixo, os comandos mais usados por agentes. O MCP é opcional; a interface
+padrão é o CLI.
 
 ## Descoberta e diagnóstico
 

@@ -193,7 +193,7 @@ def _apply(manifest: dict, base: str, *, core: bool, packs: bool, dry_run: bool)
     # Reaplica skill/MCP e valida com o CLI novo.
     cli = _cli()
     subprocess.run(
-        [cli, "setup", "--agents", "auto", "--mcp", "lite", "--force"],
+        [cli, "setup", "--agents", "auto", "--mcp", "off", "--force"],
         capture_output=True,
         text=True,
     )
@@ -250,7 +250,7 @@ def _rollback(dry_run: bool = False) -> int:
     _install_core(wheel, manifest)
     _install_packs(sorted(previous.glob("*.crivopack")))
     cli = _cli()
-    subprocess.run([cli, "setup", "--agents", "auto", "--mcp", "lite", "--force"])
+    subprocess.run([cli, "setup", "--agents", "auto", "--mcp", "off", "--force"])
     subprocess.run([cli, "doctor"])
     print(f"rollback para {manifest.get('version')} concluído")
     return 0

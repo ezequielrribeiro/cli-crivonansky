@@ -5,7 +5,7 @@
 - Entry: `python -m crivonansky` (`src/crivonansky/cli/run.py`) — bootstrap do runtime, registry, context, loader e executor (via `src/crivonansky/factory.py:build_executor()`), e então a TUI.
 - REST API entry: `api_server.py` — FastAPI server exposing command execution over HTTP. Run via `python api_server.py` (or `.\api.ps1` which activates `.venv` first). Options: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload`.
 - Run: `python -m crivonansky` (ou `.\run.ps1`: ativa `.venv`, exporta `PYTHONPATH=src`/`CRIVONANSKY_PACKS` e roda `migrate` antes do comando).
-- Instalação/atualização: `install.ps1` (raiz) instala uv, provisiona Python 3.12, roda `uv tool install` do wheel, instala os `.crivopack`, deixa `crivonansky` no PATH e integra skill + MCP lite. `crivonansky update` usa `release.json` e, no Windows, delega a substituição a um helper destacado. Não há mais bootstrap de venv/pip.
+- Instalação/atualização: `install.ps1` (raiz) instala uv, provisiona Python 3.12, roda `uv tool install` do wheel, instala os `.crivopack`, deixa `crivonansky` no PATH e integra a skill via CLI. O MCP é opcional e fica desativado por padrão (`crivonansky mcp config|remove`). `crivonansky update` usa `release.json` e, no Windows, delega a substituição a um helper destacado. Não há mais bootstrap de venv/pip.
 - Launchers de checkout: `crivonansky.cmd`/`crivonansky.ps1` usam o `.venv` do `uv sync` e delegam para `python -m crivonansky`. O `Crivonansky.exe` stub e o zip portátil foram removidos.
 - Diagnóstico: `crivonansky doctor [--json]` (python, uv, binários, state dir, config, packs e agentes).
 - Dependencies: `uv sync --extra dev` (dev/testes; Python 3.10+). Cada pack declara as próprias deps no respectivo `packs/<nome>/pyproject.toml`; o núcleo instala só as base (textual, rich, fastapi...).
@@ -16,7 +16,7 @@
 - **`src/crivonansky/run/`** — task runner subsystem (gulp.js-style). `task`, `src`, `dest`, `series`, `parallel`, `watch`, `cmd`. Loads `runfile.py` dynamically. See dedicated section below.
 - **`src/crivonansky/commands/`** — comandos embutidos no SDK: `/help` (`help.py`) e `/pack` (`pack.py` + `pack_handlers.py`); sempre disponíveis, sem instalação.
 - **`src/crivonansky/packs/`** — pack infrastructure: `manifest.py` (`PackManifest`/`SubCommand`), `dispatch.py` (`PackCommand`), `confirm.py`/`progress.py` (ganchos de UI), `runtime.py` (venv por pack em `state/packs/<cmd>/venv`; `pack_python`/`pack_venv_dir`) and `config.py` (state dir, stdlib JSON). Shared helpers in `helpers/` (`proc.py`: PowerShell/Docker; `markdown.py`: HTML→Markdown). One command per domain, handlers imported lazily.
-- **`src/crivonansky/plugins/`** — descoberta de packs (`discover_packs`): builtins, `--pack-dir`/`CRIVONANSKY_PACKS`, entry points do grupo `crivonansky.packs` e store em `state/packs`; `schema.py` valida o `crivonansky-pack.json`/`[tool.crivonansky]` (api, platform, entry, `runtime` = `""`/`"venv"` + `requirements`).
+- **`src/crivonansky/plugins/`** — descoberta de packs (`discover_packs`): builtins, `--pack-dir`/`CRIVONANSKY_PACKS`, entry points do grupo `crivonansky.packs` e store em `state/packs`; `schema.py` valida o `crivonansky-pack.json`/`[tool.crivonansky]` (api, platform, entry, `runtime` = `""`/`"venv"` + `requirements`, `skills` = skills extras).
 - **`packs/`** — todos os packs como distribuições independentes (`pyproject.toml` + `crivonansky-pack.json` + `src/crivonansky_pack_<nome>/`): `llm`, `docker`, `web`, `dev`, `db`, `desktop`, `rag`, `watcher` e `mapper`.
 - **TUI** (`src/crivonansky/cli/app.py` + `log.py` + `logo.py`) — Textual app. Built-in commands `/clear` and `/quit` are handled in TUI, not as plugins. No `on_mount`, `logo.banner()` é escrito no log como texto inicial (arte em caracteres do boneco com cigarro escorado no nome estilizado — versão compacta em telas estreitas — seguida da dica de `/help`); o cabeçalho exibe só o título. Dropdown on `/` key (with descriptions and `Tab` completion), history with `↑`/`↓` (persisted via `platformdirs`; override with `CRIVONANSKY_HISTORY`). A barra de comando é um `TextArea` com quebra automática de linha (`Enter` envia, `Tab` completa); o histórico abre do último comando digitado para o primeiro. `WrappingRichLog` wraps at the panel width, re-renders on resize (reflow), pauses auto-scroll on wheel-up and adds search (`Ctrl+F`), save (`Ctrl+S`), end (`F2`), wrap toggle (`F4`) and clear (`Ctrl+L`). Output export honors `CRIVONANSKY_OUTPUT_DIR`.
 - **Config files**: o template versionado é `src/crivonansky/crivonansky.example.json`; na primeira execução `crivonansky migrate` copia para `state_dir()/crivonansky.json`, mescla o overlay `crivonansky.local.json` e move workspaces antigos. `run.ps1` roda o migrate antes do comando.
@@ -25,7 +25,7 @@
 - **`src/crivonansky/migrate.py`** — migração única (`python -m crivonansky migrate`): config inicial, merge de overlay/config antigos e workspaces legados.
 - **`src/crivonansky/bootstrap/`** — verificação de Python/deps do runtime uv; não cria venv nem re-executa.
 - **`src/crivonansky/uv.py`** — fachada do uv (`tool install`, `python install`, `venv`, `pip`).
-- **`src/crivonansky/integration/`** — registro dos quatro agentes, instalação da skill e configuração do MCP (`setup`, `skill`, `mcp config`).
+- **`src/crivonansky/integration/`** — registro dos quatro agentes, instalação da skill principal + skills extras de packs e configuração opcional do MCP (`setup`, `skill`, `mcp config|remove`).
 - **`src/crivonansky/skills/`** — skill Agent Skills empacotada (SKILL.md, references, scripts e pack-template).
 - **`src/crivonansky/update.py`** — `crivonansky update` (`release.json`, download, hash, rollback).
 - **`src/crivonansky/doctor.py`** — diagnóstico do núcleo (`crivonansky doctor`).
@@ -180,17 +180,21 @@ Notes:
 
 - **Este repositório é o projeto `cli-crivonansky`** em `.crivonansky.json`.
   Ao navegar/alterar o código, use as skills `crivonansky` (protocolo geral) e
-  `mapper` (navegação) + MCP `crivonansky` (`map_brief`/`map_verify` antes;
-  `map_index` depois de editar).
+  `mapper` (navegação). O MCP `crivonansky` (`map_brief`/`map_verify` antes;
+  `map_index` depois de editar) é opcional e só existe se habilitado.
 - A skill de protocolo é versionada em `.opencode/skills/crivonansky/SKILL.md`
   (com `scripts/discover.py`). Ela descobre raiz/Python/config em runtime — não
-  grave caminho de máquina no arquivo — instrui **MCP lite primeiro** e CLI como
-  fallback, cobre cadastro de projeto no mapper e política de escrita. A fonte canônica fica em
+  grave caminho de máquina no arquivo — instrui **CLI primeiro** e deixa o MCP
+  como opção, cobre cadastro de projeto no mapper e política de escrita. A fonte canônica fica em
   `src/crivonansky/skills/crivonansky`; `.opencode/skills/crivonansky` é a cópia
   usada no checkout.
 - `mcp_server.py` (raiz) é shim de desenvolvimento; o entry point instalado é
-  `crivonansky-mcp` (`crivonansky.mcp.server:main`). O MCP lite é o padrão
-  (`execute` + `help`); `--full` acrescenta `commands`.
+  `crivonansky-mcp` (`crivonansky.mcp.server:main`). Quando habilitado, o MCP lite
+  é o padrão (`execute` + `help`); `--full` acrescenta `commands`. `crivonansky
+  mcp remove --agent <id|all>` desativa.
+- Packs podem declarar `skills` no manifesto. `/dev plugin` cria
+  `skills/crivonansky-<nome>/SKILL.md`; `/pack install` e `skill install` anexam
+  essas skills ao lado da skill principal `crivonansky`.
 - `config_template` grava o workspace padrão em
   `paths.pack_state_dir("mapper")` (`%LOCALAPPDATA%\crivonansky\workspace\mapper`),
   nunca dentro do pacote. `--workspace` sobrescreve.

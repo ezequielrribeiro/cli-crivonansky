@@ -222,15 +222,27 @@ def test_dev_plugin_generates_an_installable_package(executor, tmp_path, monkeyp
     assert (base / "crivonansky-pack.json").is_file()
     assert (package / "pack.py").is_file()
     assert (package / "handlers" / "main.py").is_file()
+    assert (
+        base / "skills" / "crivonansky-demo-pack" / "SKILL.md"
+    ).is_file()
+    assert data["skill"] == "crivonansky-demo-pack"
 
     pyproject = (base / "pyproject.toml").read_text(encoding="utf-8")
     assert '[project.entry-points."crivonansky.packs"]' in pyproject
     assert "crivonansky_pack_demo_pack.pack:PACK" in pyproject
     assert "[tool.crivonansky]" in pyproject
+    assert 'skills = ["crivonansky-demo-pack"]' in pyproject
 
     meta = (base / "crivonansky-pack.json").read_text(encoding="utf-8")
     assert '"command": "demo-pack"' in meta
+    assert '"skills": ["crivonansky-demo-pack"]' in meta
     assert '"source_root": "src"' in meta
+
+    skill = (base / "skills" / "crivonansky-demo-pack" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    assert "name: crivonansky-demo-pack" in skill
+    assert "/demo-pack" in skill
 
     pack_source = (package / "pack.py").read_text(encoding="utf-8")
     assert 'COMMAND="demo-pack"' in pack_source

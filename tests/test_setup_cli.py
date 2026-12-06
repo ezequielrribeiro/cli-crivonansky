@@ -18,8 +18,18 @@ def test_setup_installs_skill_without_mcp(tmp_path, monkeypatch, capsys):
     assert (
         home / ".config" / "opencode" / "skills" / "crivonansky" / "SKILL.md"
     ).is_file()
+    assert not (home / ".config" / "opencode" / "opencode.json").exists()
     output = capsys.readouterr().out
     assert "skill opencode: install" in output
+
+
+def test_setup_defaults_to_cli_only(tmp_path, monkeypatch):
+    home = _home(tmp_path, monkeypatch)
+    assert setup_cmd.setup(["--agents", "opencode"]) == 0
+    assert (
+        home / ".config" / "opencode" / "skills" / "crivonansky" / "SKILL.md"
+    ).is_file()
+    assert not (home / ".config" / "opencode" / "opencode.json").exists()
 
 
 def test_setup_dry_run_does_not_write(tmp_path, monkeypatch):

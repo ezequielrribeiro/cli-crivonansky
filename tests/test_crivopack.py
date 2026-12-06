@@ -180,6 +180,40 @@ def test_dev_venv_cria_com_requirements(tmp_path, monkeypatch):
     assert data["python"].endswith("python")
 
 
+def test_build_inclui_skills_extras(tmp_path):
+    pack = tmp_path / "demo"
+    package = pack / "src" / "demo_pkg"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (pack / "crivonansky-pack.json").write_text(
+        json.dumps(
+            {
+                "command": "demo",
+                "package": "demo_pkg",
+                "entry": "demo_pkg.pack:PACK",
+                "skills": ["crivonansky-demo"],
+                "source_root": "src",
+            }
+        ),
+        encoding="utf-8",
+    )
+    skill = pack / "skills" / "crivonansky-demo"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(
+        "---\nname: crivonansky-demo\ndescription: demo\n---\n",
+        encoding="utf-8",
+    )
+
+    archive = crivopack.build(pack, tmp_path / "demo.crivopack")
+
+    with zipfile.ZipFile(archive) as zipped:
+        names = zipped.namelist()
+        meta = json.loads(zipped.read("pack.json"))
+
+    assert meta["skills"] == ["crivonansky-demo"]
+    assert "skills/crivonansky-demo/SKILL.md" in names
+
+
 def test_build_inclui_arquivos_de_apoio_da_raiz(tmp_path):
     pack = tmp_path / "demo"
     package = pack / "src" / "demo_pkg"

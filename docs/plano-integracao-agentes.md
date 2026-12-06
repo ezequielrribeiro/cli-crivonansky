@@ -1,6 +1,8 @@
 # Plano — skills, integração com agentes, runtime e packs sob demanda
 
-**Status:** implementado na v0.4.3 (05/12/2026)
+**Status:** implementado na v0.4.3 (05/12/2026); revisado na v0.6.0 — a
+integração padrão passou a ser **CLI + skill**, com o MCP opcional e skills
+extras de packs anexadas à skill principal.
 **Base analisada:** worktree `tidy-circuit` (commit `063766d`) + mapa do projeto
 `cli-crivonansky` no `/mapper` (frescor `fresh`)
 **Objetivo:** tornar o Crivonansky instalável e integrável a vários agentes com

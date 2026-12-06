@@ -29,7 +29,12 @@ def setup(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="crivonansky setup")
     parser.add_argument("--agents", default="auto", help="auto, all ou lista")
     parser.add_argument("--scope", default="user", choices=("user", "project"))
-    parser.add_argument("--mcp", default="lite", choices=("lite", "full", "off"))
+    parser.add_argument(
+        "--mcp",
+        default="off",
+        choices=("lite", "full", "off"),
+        help="MCP é opcional; o padrão ('off') integra só via CLI",
+    )
     parser.add_argument("--root", default=None, help="raiz do projeto (scope=project)")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--no-skill", action="store_true")
@@ -76,6 +81,8 @@ def setup(argv: list[str]) -> int:
             print(
                 f"  skill {skill['id']}: {skill['action']} -> {skill['path']}"
             )
+            for name in skill.get("extras") or []:
+                print(f"  skill {skill['id']}: + {name}")
         if mcp:
             print(f"  mcp   {mcp['agent']}: {mcp['action']} -> {mcp['path']}")
     if args.dry_run:
@@ -166,10 +173,17 @@ def mcp(argv: list[str]) -> int:
     sub = parser.add_subparsers(dest="action", required=True)
     config = sub.add_parser("config")
     config.add_argument("--agent", default="all", help="all ou lista")
-    config.add_argument("--mode", default="lite", choices=("lite", "full"))
+    config.add_argument("--mode", default="lite", choices=("lite", "full", "off"))
     config.add_argument("--scope", default="user", choices=("user", "project"))
     config.add_argument("--root", default=None)
     config.add_argument("--dry-run", action="store_true")
+
+    remove = sub.add_parser("remove")
+    remove.add_argument("--agent", default="all", help="all ou lista")
+    remove.add_argument("--scope", default="user", choices=("user", "project"))
+    remove.add_argument("--root", default=None)
+    remove.add_argument("--dry-run", action="store_true")
+
     sub.add_parser("serve")
     args = parser.parse_args(argv)
 
@@ -183,13 +197,21 @@ def mcp(argv: list[str]) -> int:
         print("[red]nenhum agente encontrado[/red]")
         return 1
     for agent in agents:
-        result = mcp_config.configure(
-            agent,
-            mode=args.mode,
-            scope=args.scope,
-            root=args.root,
-            dry_run=args.dry_run,
-        )
+        if args.action == "remove":
+            result = mcp_config.remove(
+                agent,
+                scope=args.scope,
+                root=args.root,
+                dry_run=args.dry_run,
+            )
+        else:
+            result = mcp_config.configure(
+                agent,
+                mode=args.mode,
+                scope=args.scope,
+                root=args.root,
+                dry_run=args.dry_run,
+            )
         print(f"  {result['agent']}: {result['action']} -> {result['path']}")
     return 0
 

@@ -66,6 +66,14 @@ def build(source_dir: str | Path, out_path: str | Path | None = None) -> Path:
             if path.suffix in (".pyc", ".pyo"):
                 continue
             archive.write(path, path.name)
+        # Skills extras do pack: viajam no .crivopack e são instaladas ao lado
+        # da skill principal do Crivonansky.
+        skills_dir = source / "skills"
+        if skills_dir.is_dir():
+            for path in sorted(skills_dir.rglob("*")):
+                if not path.is_file() or _skip(path):
+                    continue
+                archive.write(path, path.relative_to(source).as_posix())
 
     return target
 

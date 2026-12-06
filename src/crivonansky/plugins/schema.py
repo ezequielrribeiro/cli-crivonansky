@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 COMMAND_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+SKILL_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 PLATFORMS = ("", "win32", "linux", "darwin", "freebsd")
 
 _OPS = (">=", "<=", "==", ">", "<")
@@ -70,6 +71,9 @@ class PackMeta:
     # "venv": o pack tem um venv próprio em state/packs/<command>/venv.
     runtime: str = ""
     requirements: str = "requirements.txt"
+    # Skills extras do pack (diretórios em ``skills/``), instaladas junto da
+    # skill principal do Crivonansky nos agentes.
+    skills: tuple[str, ...] = ()
     # Só para instalação a partir do código-fonte: raiz que contém a package.
     source_root: str = ""
 
@@ -90,6 +94,11 @@ class PackMeta:
             )
         if self.runtime == "venv" and not self.requirements:
             raise PackMetaError("runtime='venv' exige 'requirements'")
+        for skill in self.skills:
+            if not SKILL_RE.match(skill or ""):
+                raise PackMetaError(
+                    f"skill inválida: {skill!r} (use [a-z][a-z0-9-]*)"
+                )
         validate_spec(self.api)
 
     @classmethod
@@ -99,6 +108,9 @@ class PackMeta:
         command = str(data.get("command") or "").strip()
         if not command:
             raise PackMetaError("metadados sem 'command'")
+        raw_skills = data.get("skills") or ()
+        if isinstance(raw_skills, str):
+            raw_skills = [raw_skills]
         return cls(
             command=command,
             package=str(data.get("package") or ""),
@@ -112,6 +124,7 @@ class PackMeta:
             resources=str(data.get("resources") or ""),
             runtime=str(data.get("runtime") or ""),
             requirements=str(data.get("requirements") or "requirements.txt"),
+            skills=tuple(str(item) for item in raw_skills if str(item).strip()),
             source_root=str(data.get("source_root") or ""),
         )
 
@@ -137,5 +150,6 @@ class PackMeta:
             "resources": self.resources,
             "runtime": self.runtime,
             "requirements": self.requirements,
+            "skills": list(self.skills),
             "source_root": self.source_root,
         }

@@ -4,52 +4,77 @@ description: Operate the Crivonansky CLI and packs (mapper, docker, dev, rag, wa
 license: MIT
 compatibility: Requires uv (Python comes with uv); Docker/MySQL optional; /desktop on Windows.
 metadata:
-  version: "0.4"
+  version: "0.5"
   homepage: https://github.com/ezequielrribeiro/cli-crivonansky
 ---
 
 # Crivonansky
 
-Use Crivonansky through **MCP lite** when the tools are available; use the shell
-CLI only as fallback.
+Integre pelo **CLI**. O MCP é opcional e só entra quando o usuário pedir para
+conectar um agente/sistema que fale MCP.
 
-## 1. Choose the path (in order)
+## 1. Descobrir
 
-1. If `crivonansky_execute` exists, use it:
-   - `crivonansky_help({command})` for usage.
-   - `crivonansky_execute({command: "/mapper run code:search", params: {...}})`.
-2. Otherwise run `python scripts/discover.py`, read `cli`, and run:
-   - `<cli> /<pack> <sub> [--option=value ...]`.
+Execute `python scripts/discover.py` e leia `cli`, `python`, `state_dir` e
+`config`. Nunca presuma caminho de máquina. Em seguida:
 
-Do not use both paths for the same task. MCP applies the read/write policy; the
-CLI fallback does not.
+```text
+<cli> --version
+<cli> doctor
+<cli> /pack list
+```
 
-## 2. Work
+## 2. Trabalhar
 
-- Read before writing: `doctor`, `pack list`, `/mapper projects`, then the
-  specific read command.
-- Mapping: start with `/mapper run code:brief` using an anchor (`path`, `table`,
-  `symbol`, `dir` or `changed=true`). Use `code:search`, `code:read` and
-  `code:symbol` for exact content; the map is orientation, not source of truth.
-- Freshness: after edits run `/mapper run code:skeleton`; if stale, regenerate
-  before trusting it. For schema/SQL changes, run `db:snapshot` and `db:links`.
-- Writes (`/pack install`, `/mapper install|prepare`, `/dev run`, `/docker env
-  start`, `/rag sync`, `/watcher start`) require user approval. If MCP blocks a
-  write, ask for `allow_write`; do not bypass via shell without explicit consent.
-- Output is a `crivonansky-result` block; read `details:`. `[truncado: ...]`
-  means refine with `path`, `glob`, `max_results`, `max_lines` or `budget`.
+- Leia antes de escrever: `doctor`, `pack list`, `/mapper projects` e o comando
+  específico.
+- Mapeamento: comece com `/mapper run code:brief` usando âncora (`path`, `table`,
+  `symbol`, `dir` ou `changed=true`). Use `code:search`, `code:read` e
+  `code:symbol` para o conteúdo exato; o mapa é orientação, não fonte da verdade.
+- Frescor: depois de editar, rode `/mapper run code:skeleton`; se mudou
+  schema/SQL, rode `db:snapshot` e `db:links`.
+- Escritas (`/pack install`, `/mapper install|prepare`, `/dev run`,
+  `/docker env start`, `/rag sync`, `/watcher start`) exigem aprovação do
+  usuário. Não contorne isso pelo shell.
+- A saída é um bloco `crivonansky-result`; leia `details:`. `[truncado: ...]`
+  pede refino com `path`, `glob`, `max_results`, `max_lines` ou `budget`.
 
-## 3. References
+## 3. Skills adicionais
 
-Load only when needed:
+Packs podem publicar skills extras (`crivonansky-<pack>`). Elas são instaladas
+ao lado desta skill principal por `crivonansky skill install`/`setup` e por
+`/pack install`. Carregue a skill do pack quando a tarefa for daquele domínio.
 
-- `references/commands.md` — command catalog and recipes.
-- `references/mapper.md` — project resolution, tasks and freshness.
-- `references/policy.md` — intents, config and state paths.
-- `references/plugin-development.md` — build/install a pack from a distribution.
-- `references/troubleshooting.md` — runtime, MCP and common errors.
+## 4. Referências
 
-## 4. CLI fallback
+Carregue só quando precisar:
 
-Use `python scripts/crivo.py /<pack> ...` when the MCP tools are not present or
-the agent has no MCP support. The CLI is the same engine; MCP is only an adapter.
+- `references/commands.md` — catálogo e receitas.
+- `references/mapper.md` — projeto, tarefas e frescor.
+- `references/policy.md` — intents, config e permissões.
+- `references/plugin-development.md` — criar/instalar/distribuir packs.
+- `references/troubleshooting.md` — runtime, MCP e erros comuns.
+
+## 5. Execução
+
+Fora da TUI, use o CLI em modo não interativo e o exit code:
+
+```text
+<cli> /mapper run code:search --pattern alugar
+<cli> /docker env list
+```
+
+O wrapper `python scripts/crivo.py /<pack> ...` resolve o binário em runtime.
+
+## 6. MCP (opcional)
+
+Não configure MCP por padrão. Se o usuário pedir integração com um agente ou
+sistema MCP, ofereça:
+
+```text
+<cli> mcp config --agent <id|all> --mode lite
+<cli> mcp remove --agent <id|all>
+```
+
+O MCP aplica a política `read`/`write`/`destructive`/`denied`; a skill continua
+funcionando sem ele.

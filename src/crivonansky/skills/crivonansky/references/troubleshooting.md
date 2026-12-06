@@ -14,7 +14,16 @@ uv tool dir --bin
 - `uv` ausente: rode `install.ps1` novamente.
 - Dependências ausentes no checkout: `uv sync --extra dev`.
 
-## MCP
+## Skills
+
+- `crivonansky skill list` mostra as skills instaladas por agente/escopo.
+- Skills extras de packs aparecem como `crivonansky-<pack>` ao lado da skill
+  principal.
+- Para refazer: `crivonansky skill install --agent <id|auto> --force`.
+
+## MCP (opcional)
+
+Só use se você configurou o MCP explicitamente (`crivonansky mcp config`).
 
 - Teste sem cliente: `<cli> mcp serve` ou `crivonansky-mcp --selftest`.
 - OpenCode: `opencode mcp list`; reconecte com `/mcps`.
@@ -23,6 +32,7 @@ uv tool dir --bin
 - omp: `/mcp list` e `/mcp reload`.
 - Log: `mcp.log` configurado em `mcp.log`; `CRIVONANSKY_MCP_DEBUG=1` escreve no
   stderr.
+- Para desativar: `crivonansky mcp remove --agent all`.
 
 ## Mapper
 

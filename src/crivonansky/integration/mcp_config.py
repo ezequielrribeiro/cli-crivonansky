@@ -152,11 +152,87 @@ def _configure_omp(agent: Agent, command: list[str], scope: str, root, dry_run):
     return {"agent": agent.id, "path": str(path), "action": "write"}
 
 
+def _write_text(path: Path, text: str, *, dry_run: bool) -> None:
+    if dry_run:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file():
+        shutil.copy2(path, path.with_name(path.name + ".crivonansky.bak"))
+    path.write_text(text, encoding="utf-8")
+
+
+def _remove_json_server(agent: Agent, path: Path, container: str, *, dry_run: bool) -> dict:
+    data = _read_jsonc(path)
+    servers = data.get(container)
+    if not isinstance(servers, dict) or SERVER not in servers:
+        return {"agent": agent.id, "path": str(path), "action": "skip"}
+    servers.pop(SERVER, None)
+    if not servers and container in data:
+        data.pop(container, None)
+    _write_json(path, data, dry_run=dry_run)
+    return {"agent": agent.id, "path": str(path), "action": "remove"}
+
+
+def _remove_opencode(agent: Agent, scope: str, root, dry_run):
+    path = _opencode_path(scope, root)
+    data = _read_jsonc(path)
+    servers = (data.get("mcp") or {}).get("servers") if isinstance(data.get("mcp"), dict) else None
+    if not isinstance(servers, dict) or SERVER not in servers:
+        return {"agent": agent.id, "path": str(path), "action": "skip"}
+    servers.pop(SERVER, None)
+    if not servers:
+        data.get("mcp", {}).pop("servers", None)
+    _write_json(path, data, dry_run=dry_run)
+    return {"agent": agent.id, "path": str(path), "action": "remove"}
+
+
+def _remove_claude(agent: Agent, scope: str, root, dry_run):
+    path = (
+        (Path(root).expanduser() if root else Path.cwd()) / ".mcp.json"
+        if scope == "project"
+        else Path(os.path.expanduser("~/.claude.json"))
+    )
+    return _remove_json_server(agent, path, "mcpServers", dry_run=dry_run)
+
+
+def _remove_codex(agent: Agent, scope: str, root, dry_run):
+    path = (
+        (Path(root).expanduser() if root else Path.cwd()) / ".codex" / "config.toml"
+        if scope == "project"
+        else Path(os.path.expanduser("~/.codex/config.toml"))
+    )
+    if not path.is_file():
+        return {"agent": agent.id, "path": str(path), "action": "skip"}
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(rf"(?ms)^\[mcp_servers\.{SERVER}\].*?(?=^\[|\Z)")
+    updated = pattern.sub("", text).rstrip()
+    if updated == text.rstrip():
+        return {"agent": agent.id, "path": str(path), "action": "skip"}
+    _write_text(path, updated + "\n", dry_run=dry_run)
+    return {"agent": agent.id, "path": str(path), "action": "remove"}
+
+
+def _remove_omp(agent: Agent, scope: str, root, dry_run):
+    path = (
+        (Path(root).expanduser() if root else Path.cwd()) / ".omp" / "mcp.json"
+        if scope == "project"
+        else Path(os.path.expanduser("~/.omp/agent/mcp.json"))
+    )
+    return _remove_json_server(agent, path, "mcpServers", dry_run=dry_run)
+
+
 _CONFIGURERS = {
     "opencode": _configure_opencode,
     "claude": _configure_claude,
     "codex": _configure_codex,
     "omp": _configure_omp,
+}
+
+_REMOVERS = {
+    "opencode": _remove_opencode,
+    "claude": _remove_claude,
+    "codex": _remove_codex,
+    "omp": _remove_omp,
 }
 
 
@@ -169,8 +245,22 @@ def configure(
     dry_run: bool = False,
 ) -> dict:
     target = get_agent(agent) if isinstance(agent, str) else agent
+    if mode == "off":
+        return remove(target, scope=scope, root=root, dry_run=dry_run)
     command = uv.mcp_command("lite" if mode == "lite" else "full")
     return _CONFIGURERS[target.id](target, command, scope, root, dry_run)
 
 
-__all__ = ["SERVER", "configure"]
+def remove(
+    agent: Agent | str,
+    *,
+    scope: str = "user",
+    root: str | Path | None = None,
+    dry_run: bool = False,
+) -> dict:
+    """Remove o servidor MCP do agente (integração via CLI permanece)."""
+    target = get_agent(agent) if isinstance(agent, str) else agent
+    return _REMOVERS[target.id](target, scope, root, dry_run)
+
+
+__all__ = ["SERVER", "configure", "remove"]

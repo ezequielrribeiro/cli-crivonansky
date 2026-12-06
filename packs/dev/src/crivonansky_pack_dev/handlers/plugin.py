@@ -31,6 +31,7 @@ command = "__NAME__"
 description = "__DESC__"
 api = ">=2,<3"
 runtime = "__RUNTIME__"
+skills = ["crivonansky-__NAME__"]
 source_root = "src"
 '''
 
@@ -43,6 +44,7 @@ PACK_META = '''{
   "description": "__DESC__",
   "runtime": "__RUNTIME__",
   "requirements": "__REQS__",
+  "skills": ["crivonansky-__NAME__"],
   "source_root": "src"
 }
 '''
@@ -81,6 +83,44 @@ def run(pack, parsed):
 
 INIT = '"""Pacote do plugin ``/__NAME__`` (descoberto por entry point)."""\n'
 
+SKILL = '''---
+name: crivonansky-__NAME__
+description: >-
+  Skill complementar do pack /__NAME__ do Crivonansky. Use ao operar este pack
+  via CLI; carregue também a skill principal crivonansky para descoberta,
+  política e diagnóstico.
+license: MIT
+metadata:
+  pack: __NAME__
+  version: "0.1.0"
+---
+
+# Pack /__NAME__
+
+Skill adicional instalada ao lado da skill principal `crivonansky`.
+
+## Escopo
+
+__DESC__
+
+## Uso
+
+Descubra o CLI com a skill principal (`scripts/discover.py`) e execute o pack:
+
+```text
+<cli> /__NAME__ run [--exemplo <valor>]
+```
+
+O MCP é opcional: a integração padrão usa o CLI. Para detalhes do contrato do
+pack, consulte `references/plugin-development.md` da skill principal.
+
+## Regras
+
+- Leia antes de escrever e peça aprovação para operações de escrita.
+- Não edite o pacote instalado; o estado vai para `state_dir()`.
+- Mantenha o handler devolvendo `(sucesso: bool, dados: dict | None)`.
+'''
+
 README = '''# __NAME__
 
 Pack de plugin do Crivonansky. O manifesto fica em `src/__PKG__/pack.py` e o
@@ -93,6 +133,9 @@ pacote se registra pelo entry point `crivonansky.packs`.
 ```
 
 Para distribuir: `/dev pack --name __NAME__` gera o `.crivopack` em `dist/`.
+
+A skill adicional fica em `skills/crivonansky-__NAME__/SKILL.md`; ao instalar o
+pack ela é anexada à skill principal `crivonansky` nos agentes integrados.
 
 __VENV_NOTE__
 '''
@@ -137,6 +180,7 @@ def run(pack, parsed):
         os.path.join("src", package, "pack.py"): PACK,
         os.path.join("src", package, "handlers", "__init__.py"): INIT,
         os.path.join("src", package, "handlers", "main.py"): HANDLER,
+        os.path.join("skills", f"crivonansky-{name}", "SKILL.md"): SKILL,
     }
     if use_venv:
         files["requirements.txt"] = REQS
@@ -154,7 +198,9 @@ def run(pack, parsed):
         print(f"[red]falha ao criar o pacote: {exc}[/red]")
         return False, {"error": str(exc), "path": base}
 
+    skill = os.path.join("skills", f"crivonansky-{name}")
     print(f"✅ Pacote criado: {base}")
+    print(f"   skill adicional: {os.path.join(base, skill, 'SKILL.md')}")
     print(f"Instale com: /pack install --ref {base}")
     if use_venv:
         print(f"Venv próprio: /dev venv --name {name}")
@@ -165,4 +211,6 @@ def run(pack, parsed):
         "path": base,
         "kind": "package",
         "runtime": "venv" if use_venv else "",
+        "skill": f"crivonansky-{name}",
+        "skills_path": os.path.join(base, skill),
     }
