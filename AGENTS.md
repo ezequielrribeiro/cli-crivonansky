@@ -371,6 +371,8 @@ def deploy(env):
 | `/dev run --task <name> --json` | Result + events as JSON |
 | `/dev run --task <name> --no-cache` / `--force` | Cache control |
 | `/dev run --task <name> --cwd <dir> --runfile <file>` | Runfile discovery override |
+| `/dev run --task <name> --workspaces <glob> [--filter <glob>]` | Runs in each workspace with a runfile |
+| `/dev run --task <name> --cache-dir <dir>` | Shared on-disk cache |
 | `/dev run --task <name> --subprocess` | Runs in a separate process |
 | `/dev run --task <name> --option k=v` | Task option (or `--k v` when not a global flag) |
 

@@ -10,8 +10,9 @@ PACK = PackManifest(
         "run": SubCommand(
             "[run] [--task <nome>] [--watch] [--watch-background] "
             "[--watch-pattern <glob>]... [--dry-run] [--continue] [--json] "
-            "[--cwd <dir>] [--runfile <arquivo>] [--no-cache] [--force] "
-            "[--subprocess] [--option chave=valor]... | list [--json] | init",
+            "[--cwd <dir>] [--runfile <arquivo>] [--workspaces <glob>] "
+            "[--filter <glob>] [--cache-dir <dir>] [--no-cache] [--force] "
+            "[--subprocess] [--option chave=valor]... | list [--json] [--filter] | init",
             "crivonansky_pack_dev.handlers.run:run",
             "Executa tasks do runfile.py",
             passthrough=True,

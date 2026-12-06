@@ -190,6 +190,100 @@ def test_subprocess_isolation(tmp_path, monkeypatch):
     assert (tmp_path / "subprocess.txt").is_file()
 
 
+def test_workspaces_execute_each_runfile(tmp_path, monkeypatch):
+    for name in ("a", "b"):
+        package = tmp_path / "packages" / name
+        package.mkdir(parents=True)
+        (package / "runfile.py").write_text(
+            "from crivonansky.run import task\n\n"
+            "@task\n"
+            "def touch():\n"
+            f"    open('{name}.txt', 'w').write('{name}')\n",
+            encoding="utf-8",
+        )
+    monkeypatch.chdir(tmp_path)
+
+    ok, data, _ = _run(
+        _executor(), '/dev run --task touch --workspaces "packages/*"'
+    )
+
+    assert ok is True, data
+    assert (tmp_path / "packages" / "a" / "a.txt").is_file()
+    assert (tmp_path / "packages" / "b" / "b.txt").is_file()
+    assert {item["workspace"] for item in data["workspaces"]} == {
+        "packages/a",
+        "packages/b",
+    }
+
+
+def test_workspaces_filter(tmp_path, monkeypatch):
+    for name in ("a", "b"):
+        package = tmp_path / "packages" / name
+        package.mkdir(parents=True)
+        (package / "runfile.py").write_text(
+            "from crivonansky.run import task\n\n"
+            "@task\n"
+            "def touch():\n"
+            f"    open('{name}.txt', 'w').write('{name}')\n",
+            encoding="utf-8",
+        )
+    monkeypatch.chdir(tmp_path)
+
+    ok, data, _ = _run(
+        _executor(),
+        '/dev run --task touch --workspaces "packages/*" --filter b',
+    )
+
+    assert ok is True, data
+    assert not (tmp_path / "packages" / "a" / "a.txt").exists()
+    assert (tmp_path / "packages" / "b" / "b.txt").is_file()
+
+
+def test_list_filter(tmp_path, monkeypatch):
+    _write_runfile(
+        tmp_path,
+        monkeypatch,
+        "from crivonansky.run import task\n\n"
+        "@task\n"
+        "def build_a():\n"
+        "    pass\n\n"
+        "@task\n"
+        "def build_b():\n"
+        "    pass\n\n"
+        "@task\n"
+        "def clean():\n"
+        "    pass\n",
+    )
+
+    ok, data, _ = _run(_executor(), '/dev run list --filter "build_*"')
+
+    assert ok is True
+    assert data["tasks"] == ["build_a", "build_b"]
+
+
+def test_cache_dir_is_used(tmp_path, monkeypatch):
+    _write_runfile(
+        tmp_path,
+        monkeypatch,
+        "from crivonansky.run import task\n\n"
+        "@task(inputs=['src/**/*.txt'], outputs=['out/result.txt'])\n"
+        "def build():\n"
+        "    import pathlib\n"
+        "    pathlib.Path('out').mkdir(exist_ok=True)\n"
+        "    pathlib.Path('out/result.txt').write_text('ok')\n",
+    )
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.txt").write_text("a", encoding="utf-8")
+    cache_dir = tmp_path / "shared-cache"
+
+    ok, data, _ = _run(
+        _executor(), f'/dev run --task build --cache-dir "{cache_dir}"'
+    )
+
+    assert ok is True, data
+    assert (cache_dir / "run-cache.json").is_file()
+
+
 def test_nested_cmd_run_does_not_clear_registry(tmp_path, monkeypatch):
     _write_runfile(
         tmp_path,

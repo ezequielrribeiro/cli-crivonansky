@@ -205,11 +205,26 @@ ser uma função `register(registry)`, um objeto com `register`, um dicionário
 `--subprocess` executa a task em um processo separado (isola `sys.exit`, estado
 global e cwd), útil para tasks que instalam dependências ou manipulam o processo.
 
+### Monorepo
+
+```text
+/dev run --task build --workspaces "packages/*" --filter "app-*"
+```
+
+- `--workspaces <glob>` encontra diretórios com `runfile.py` e executa a task em
+  cada um, em um subprocesso isolado.
+- `--filter <glob>` restringe por nome do diretório ou caminho relativo.
+- `list --filter <glob>` filtra tasks por nome.
+- `--cache-dir <dir>` usa um `run-cache.json` compartilhado (por exemplo, em CI).
+
 ## Limitações conhecidas
 
 - `parallel` usa threads; CPU-bound continua limitado pelo GIL.
 - `cwd`/`env` por task são globais no processo e serializam a execução.
 - Timeout de função síncrona não mata a thread; ela pode continuar até terminar.
-- Cache remoto, monorepo com `--filter` e cache compartilhado ainda são roadmap.
+- Cache remoto (HTTP/S3) ainda é roadmap; `--cache-dir` cobre cache compartilhado
+  em disco.
+- `--dry-run` percorre deps declaradas e composições estáticas; `return
+  series(...)`/`parallel(...)` avaliados em runtime só são conhecidos executando.
 - O runner não substitui um build system de frontend; para Sass/TS/bundling,
   use as ferramentas específicas a partir de `cmd()`.

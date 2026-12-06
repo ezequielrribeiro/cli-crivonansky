@@ -492,6 +492,8 @@ async def notify():
 | `/dev run --task <nome> --no-cache` | Desativa o cache incremental |
 | `/dev run --task <nome> --force` | Ignora o cache e reexecuta |
 | `/dev run --task <nome> --cwd <dir> --runfile <arquivo>` | Altera diretório/runfile |
+| `/dev run --task <nome> --workspaces <glob> [--filter <glob>]` | Executa a task em cada workspace com runfile |
+| `/dev run --task <nome> --cache-dir <dir>` | Cache compartilhado |
 | `/dev run --task <nome> --subprocess` | Executa em processo separado |
 | `/dev run --task <nome> --option chave=valor` | Opção de task (alternativa a `--chave`) |
 

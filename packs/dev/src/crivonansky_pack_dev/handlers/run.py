@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import subprocess
@@ -77,7 +78,17 @@ _FLAGS = {
     "force",
     "subprocess",
 }
-_VALUES = {"task", "watch-pattern", "cwd", "runfile", "option", "param"}
+_VALUES = {
+    "task",
+    "watch-pattern",
+    "cwd",
+    "runfile",
+    "option",
+    "param",
+    "workspaces",
+    "filter",
+    "cache-dir",
+}
 
 
 class _ArgError(ValueError):
@@ -107,6 +118,14 @@ def run(pack, argv):
         if options["action"] == "init":
             return _init_runfile()
 
+        if options["action"] == "run" and options["workspaces"]:
+            if options["watch"]:
+                return False, {
+                    "error": "--workspaces não combina com --watch",
+                    "kind": "invalid_value",
+                }
+            return _run_workspaces(argv, options)
+
         if options["action"] == "run" and options["subprocess"]:
             if os.environ.get("CRIVONANSKY_RUN_CHILD") != "1":
                 return _run_subprocess(argv, options)
@@ -116,6 +135,7 @@ def run(pack, argv):
                 getattr(pack.context, "executor", None),
                 options["runfile"],
                 json_output=options["json"],
+                filter_pattern=options["filter"],
             )
 
         return _run_task(
@@ -131,6 +151,7 @@ def run(pack, argv):
             json_output=options["json"],
             no_cache=options["no_cache"],
             force=options["force"],
+            cache_dir=options["cache_dir"],
         )
     finally:
         if cwd:
@@ -162,6 +183,9 @@ def _parse(argv: list[str]) -> dict:
         "json": False,
         "cwd": None,
         "runfile": None,
+        "workspaces": None,
+        "filter": None,
+        "cache_dir": None,
         "no_cache": False,
         "force": False,
         "subprocess": False,
@@ -213,6 +237,12 @@ def _parse(argv: list[str]) -> dict:
                 values["cwd"] = value
             elif name == "runfile":
                 values["runfile"] = value
+            elif name == "workspaces":
+                values["workspaces"] = value
+            elif name == "filter":
+                values["filter"] = value
+            elif name == "cache-dir":
+                values["cache_dir"] = value
             elif name in ("option", "param"):
                 key, sep, val = str(value).partition("=")
                 if not sep or not key:
@@ -237,7 +267,9 @@ def _parse(argv: list[str]) -> dict:
     return values
 
 
-def _list_tasks(executor, runfile=None, *, json_output: bool = False):
+def _list_tasks(
+    executor, runfile=None, *, json_output: bool = False, filter_pattern: str | None = None
+):
     loaded = load_runfile(executor, runfile)
     if not loaded:
         print("[yellow]Nenhum runfile.py encontrado[/yellow]")
@@ -269,11 +301,17 @@ def _list_tasks(executor, runfile=None, *, json_output: bool = False):
             }
         )
 
+    if filter_pattern:
+        details = [
+            item for item in details if fnmatch.fnmatch(item["name"], filter_pattern)
+        ]
+
+    names = sorted(item["name"] for item in details)
     if json_output:
         print(json.dumps({"tasks": details}, indent=2, ensure_ascii=False))
-        return True, {"tasks": sorted(tasks.keys()), "details": details}
+        return True, {"tasks": names, "details": details}
 
-    if not tasks:
+    if not details:
         print("[yellow]Nenhuma task registrada no runfile.py[/yellow]")
         return True, {"tasks": [], "details": []}
 
@@ -283,7 +321,7 @@ def _list_tasks(executor, runfile=None, *, json_output: bool = False):
         desc = f" — {item['description']}" if item["description"] else ""
         print(f"  {item['name']}{deps}{desc}")
 
-    return True, {"tasks": sorted(tasks.keys()), "details": details}
+    return True, {"tasks": names, "details": details}
 
 
 def _run_task(
@@ -300,6 +338,7 @@ def _run_task(
     json_output=False,
     no_cache=False,
     force=False,
+    cache_dir=None,
 ):
     loaded = load_runfile(executor, runfile)
     if not loaded:
@@ -325,7 +364,12 @@ def _run_task(
     if not no_cache:
         from crivonansky.run.cache import TaskCache
 
-        cache = TaskCache()
+        cache_path = (
+            Path(cache_dir).expanduser() / "run-cache.json"
+            if cache_dir
+            else None
+        )
+        cache = TaskCache(path=cache_path)
         if force:
             cache.invalidate(task_name)
 
@@ -422,6 +466,83 @@ def _event_sink(json_output: bool):
         print(line)
 
     return sink
+
+
+def _strip_args(argv: list[str], names: set[str]) -> list[str]:
+    result: list[str] = []
+    skip = False
+    for token in argv:
+        if skip:
+            skip = False
+            continue
+        if token in names:
+            skip = True
+            continue
+        if any(token.startswith(f"{name}=") for name in names):
+            continue
+        result.append(token)
+    return result
+
+
+def _run_workspaces(argv: list[str], options: dict):
+    from crivonansky.run.globs import resolve_files
+
+    cwd = Path.cwd()
+    directories = [
+        path
+        for path in resolve_files(
+            options["workspaces"], cwd=cwd, include_dirs=True
+        )
+        if path.is_dir()
+    ]
+    if options["filter"]:
+        pattern = options["filter"]
+        directories = [
+            path
+            for path in directories
+            if fnmatch.fnmatch(path.name, pattern)
+            or fnmatch.fnmatch(path.relative_to(cwd).as_posix(), pattern)
+        ]
+
+    if not directories:
+        return False, {
+            "error": f"nenhum workspace encontrado: {options['workspaces']}",
+            "kind": "invalid_value",
+        }
+
+    clean = _strip_args(
+        argv,
+        {"--workspaces", "--filter", "--cwd", "--subprocess"},
+    )
+    results = []
+    all_ok = True
+    for directory in sorted(directories):
+        if not (directory / "runfile.py").is_file():
+            continue
+        if not options["json"]:
+            print(f"[cyan]workspace:[/cyan] {directory.relative_to(cwd)}")
+        ok, data = _run_subprocess(
+            [*clean, "--cwd", str(directory)],
+            {**options, "task": options["task"]},
+        )
+        all_ok = all_ok and ok
+        results.append(
+            {
+                "workspace": directory.relative_to(cwd).as_posix(),
+                "success": bool(ok),
+                "returncode": data.get("returncode"),
+            }
+        )
+
+    if not results:
+        return False, {
+            "error": "nenhum workspace com runfile.py",
+            "kind": "invalid_value",
+        }
+
+    if options["json"]:
+        print(json.dumps({"workspaces": results}, indent=2, ensure_ascii=False))
+    return all_ok, {"workspaces": results}
 
 
 def _run_subprocess(argv: list[str], options: dict):
