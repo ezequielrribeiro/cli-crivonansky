@@ -1,13 +1,13 @@
 # Plano — skills, integração com agentes, runtime e packs sob demanda
 
-**Status:** implementado na v0.4.2 (05/12/2026)
+**Status:** implementado na v0.4.3 (05/12/2026)
 **Base analisada:** worktree `tidy-circuit` (commit `063766d`) + mapa do projeto
 `cli-crivonansky` no `/mapper` (frescor `fresh`)
 **Objetivo:** tornar o Crivonansky instalável e integrável a vários agentes com
 uma skill portátil, reduzir o custo de contexto, simplificar o runtime e permitir
 criar packs sob demanda na versão de distribuição.
 
-**Entregue na v0.4.2:** skill Agent Skills enxuta (543 tokens) com referências;
+**Entregue na v0.4.3:** skill Agent Skills enxuta (543 tokens) com referências;
 `crivonansky setup`/`skill` para OpenCode, Claude Code, Codex e omp; MCP lite
 padrão; `install.ps1` do zero (uv + Python + wheel + packs + PATH);
 `crivonansky update` com `release.json` e rollback de uma versão; runtime uv

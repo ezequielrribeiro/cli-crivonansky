@@ -139,7 +139,11 @@ function Get-Artifact {
     else {
         $source = Join-Path $Base $Name
         if (-not (Test-Path -LiteralPath $source)) { throw "artifact not found: $source" }
-        Copy-Item -LiteralPath $source -Destination $Dest -Force
+        $sourceFull = [IO.Path]::GetFullPath($source)
+        $destFull = [IO.Path]::GetFullPath($Dest)
+        if ($sourceFull -ne $destFull) {
+            Copy-Item -LiteralPath $source -Destination $Dest -Force
+        }
     }
     return $Dest
 }
