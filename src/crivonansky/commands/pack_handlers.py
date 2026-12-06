@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import stat
 import sys
 import zipfile
 from pathlib import Path
@@ -82,11 +84,23 @@ def _purge_modules(package: str) -> None:
     importlib.invalidate_caches()
 
 
+def _rmtree(path: Path) -> None:
+    """Remove árvores com arquivos read-only (comum em ``vendor/.git`` no Windows)."""
+    def onerror(func, value, _exc):
+        try:
+            os.chmod(value, stat.S_IWRITE)
+            func(value)
+        except OSError:
+            raise
+
+    shutil.rmtree(path, onerror=onerror)
+
+
 def _replace_dir(dest: Path, *, force: bool, writer) -> None:
     if dest.exists():
         if not force:
             raise PackMetaError(f"/{dest.name} já instalado; use --force")
-        shutil.rmtree(dest)
+        _rmtree(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(f"{dest.name}.tmp")
     shutil.rmtree(tmp, ignore_errors=True)
@@ -291,7 +305,7 @@ def remove(pack, parsed):
     entry = entries[0]
     try:
         if entry.origin == _STORE:
-            shutil.rmtree(Path(entry.source))
+            _rmtree(Path(entry.source))
         elif entry.origin == _ENTRYPOINT:
             dist = (entry.source or "").split("==")[0]
             if not dist:

@@ -71,9 +71,13 @@ function Add-ToUserPath([string]$Directory) {
 }
 
 function Ensure-Uv {
-    if (Get-Command uv -ErrorAction SilentlyContinue) {
-        Write-Host "    uv: $((Get-Command uv).Source)"
+    $existing = Get-Command uv -ErrorAction SilentlyContinue
+    if ($existing -and $existing.Source -notmatch '\\\.venv\\') {
+        Write-Host "    uv: $($existing.Source)"
         return
+    }
+    if ($existing) {
+        Write-Warning "uv encontrado apenas no checkout ($($existing.Source)); instalando uma copia persistente"
     }
     Write-Step "Installing uv"
     $installed = $false
