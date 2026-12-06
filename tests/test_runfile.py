@@ -5,6 +5,7 @@ from pathlib import Path
 
 from crivonansky.run.api import get_registry
 from crivonansky.run.loader import load_runfile
+from crivonansky.run.task import TaskDefinition
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,3 +40,27 @@ def test_runfile_local_is_loaded_and_can_override_default(tmp_path, monkeypatch)
     assert "sync_clock" in registry.all()
     assert registry.get("local_only").fn() == "local-only"
     assert registry.get("default").fn() == "local-default"
+
+
+def test_runfile_loads_task_entry_points(tmp_path, monkeypatch):
+    (tmp_path / "runfile.py").write_text(
+        "from crivonansky.run import task\n\n@task\ndef local():\n    pass\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    class Entry:
+        name = "demo"
+
+        def load(self):
+            def register(registry):
+                registry.register("plugin_task", TaskDefinition("plugin_task", fn=lambda: True))
+
+            return register
+
+    monkeypatch.setattr(
+        "crivonansky.run.task_plugins._entry_points", lambda: [Entry()]
+    )
+
+    assert load_runfile(None) is True
+    assert get_registry().get("plugin_task") is not None

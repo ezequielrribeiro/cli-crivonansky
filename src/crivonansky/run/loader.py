@@ -2,7 +2,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from crivonansky.run.api import clear_registry, set_executor
+from crivonansky.run.api import clear_registry, get_registry, set_executor
 from crivonansky.run.context import get_active_context
 
 _RUNFILE_NAME = "runfile.py"
@@ -45,6 +45,10 @@ def load_runfile(executor, path: str | Path | None = None, *, reset: bool = True
     if local.is_file():
         # O overlay é opcional: um erro nele não invalida o runfile principal.
         _exec_file(local, required=False)
+
+    from crivonansky.run.task_plugins import load_task_plugins
+
+    load_task_plugins(get_registry())
 
     return True
 
