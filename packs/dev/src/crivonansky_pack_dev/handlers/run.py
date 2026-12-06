@@ -354,6 +354,12 @@ def _run_task(
         _list_tasks(executor, runfile)
         return False, {"error": f"task '{task_name}' não encontrada"}
 
+    allowed, reason = _task_allowed(task_name)
+    if not allowed:
+        message = f"task '{task_name}' bloqueada pela configuração: {reason}"
+        print(f"[red]{message}[/red]")
+        return False, {"error": message, "kind": "task_denied", "task": task_name}
+
     try:
         resolved_options = task_def.coerce_options(options or {})
     except ValueError as exc:
@@ -444,6 +450,36 @@ def _run_task(
         result["watch"] = handle.status()
 
     return True, result
+
+
+def _task_allowed(task_name: str) -> tuple[bool, str]:
+    """Aplica ``dev.tasks.allow``/``dev.tasks.deny`` (opt-in)."""
+    try:
+        from crivonansky.packs.config import load_config
+
+        config = load_config()
+    except Exception:  # noqa: BLE001 - sem config, não bloqueia
+        return True, ""
+
+    node = config.get("dev")
+    tasks = node.get("tasks") if isinstance(node, dict) else None
+    if not isinstance(tasks, dict):
+        return True, ""
+
+    denied = tasks.get("deny") or []
+    if isinstance(denied, str):
+        denied = [denied]
+    for pattern in denied:
+        if fnmatch.fnmatch(task_name, str(pattern)):
+            return False, f"deny:{pattern}"
+
+    allowed = tasks.get("allow") or []
+    if isinstance(allowed, str):
+        allowed = [allowed]
+    if allowed and not any(fnmatch.fnmatch(task_name, str(pattern)) for pattern in allowed):
+        return False, "fora de allow"
+
+    return True, ""
 
 
 def _event_sink(json_output: bool):

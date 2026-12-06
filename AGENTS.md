@@ -385,6 +385,7 @@ def deploy(env):
 - `cmd()` calls `CommandExecutor.execute_with_options()` (cwd/env/timeout) and raises `CommandError` on failure by default.
 - Tasks with `inputs`/`outputs` use `.crivonansky/run-cache.json`; events go to `state/workspace/dev/runs/*.jsonl`.
 - `WatchHandle` runs tasks in a worker thread with queue/debounce; `Ctrl+X` cancels between tasks.
+- `dev.tasks.allow`/`dev.tasks.deny` em `crivonansky.json` restringem tasks (`kind=task_denied`).
 - Full reference: `docs/task-runner.md`.
 
 ## Key conventions

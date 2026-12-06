@@ -231,6 +231,25 @@ global e cwd), útil para tasks que instalam dependências ou manipulam o proces
 - `list --filter <glob>` filtra tasks por nome.
 - `--cache-dir <dir>` usa um `run-cache.json` compartilhado (por exemplo, em CI).
 
+## Allowlist de tasks
+
+Em `crivonansky.json` (ou no overlay local):
+
+```json
+{
+  "dev": {
+    "tasks": {
+      "allow": ["build", "test_*"],
+      "deny": ["deploy", "release_*"]
+    }
+  }
+}
+```
+
+`deny` vence; quando `allow` existe, tasks fora da lista são bloqueadas com
+`kind=task_denied`. Isso complementa a política do MCP: o agente não escolhe
+uma task arbitrária do runfile.
+
 ## Limitações conhecidas
 
 - `parallel` usa threads; CPU-bound continua limitado pelo GIL.

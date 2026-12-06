@@ -305,6 +305,38 @@ def test_nested_cmd_run_does_not_clear_registry(tmp_path, monkeypatch):
     assert (tmp_path / "outer.txt").read_text(encoding="utf-8") == "True"
 
 
+def test_task_allowlist_and_denylist(tmp_path, monkeypatch):
+    _write_runfile(
+        tmp_path,
+        monkeypatch,
+        "from crivonansky.run import task\n\n"
+        "@task\n"
+        "def ok_build():\n"
+        "    pass\n\n"
+        "@task\n"
+        "def deny_deploy():\n"
+        "    pass\n",
+    )
+    config = tmp_path / "crivonansky.json"
+    config.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "dev": {"tasks": {"allow": ["ok_*"], "deny": ["deny_*"]}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(config))
+
+    ok, data, _ = _run(_executor(), "/dev run --task ok_build")
+    assert ok is True, data
+
+    ok, data, _ = _run(_executor(), "/dev run --task deny_deploy")
+    assert ok is False
+    assert data["kind"] == "task_denied"
+
+
 def test_task_option_normalization():
     options = normalize_options(
         {
