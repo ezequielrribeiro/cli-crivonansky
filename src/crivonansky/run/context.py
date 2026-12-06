@@ -17,6 +17,20 @@ from typing import Any, Callable
 from crivonansky.run.errors import TaskCancelled
 
 _ACTIVE_CONTEXT = contextvars.ContextVar("crivonansky_active_run", default=None)
+_GLOBAL_CANCEL = threading.Event()
+
+
+def cancel_run() -> None:
+    """Cancela a execução corrente na próxima checagem de contexto."""
+    _GLOBAL_CANCEL.set()
+
+
+def clear_cancel() -> None:
+    _GLOBAL_CANCEL.clear()
+
+
+def is_cancelled() -> bool:
+    return _GLOBAL_CANCEL.is_set()
 
 
 def get_active_context() -> "RunContext | None":
@@ -153,7 +167,7 @@ class RunContext:
         return self._cancel.is_set()
 
     def check_cancel(self) -> None:
-        if self.cancelled:
+        if self.cancelled or _GLOBAL_CANCEL.is_set():
             raise TaskCancelled("execução cancelada", task=self.stack[-1] if self.stack else None)
 
     # ------------------------------------------------------------------ resumo

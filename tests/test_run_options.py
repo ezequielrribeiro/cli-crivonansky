@@ -173,6 +173,23 @@ def test_runfile_option_and_cwd(tmp_path, monkeypatch):
     assert (project / "where.txt").is_file()
 
 
+def test_subprocess_isolation(tmp_path, monkeypatch):
+    _write_runfile(
+        tmp_path,
+        monkeypatch,
+        "from crivonansky.run import task\n\n"
+        "@task\n"
+        "def touch():\n"
+        "    open('subprocess.txt', 'w').write('x')\n",
+    )
+
+    ok, data, _ = _run(_executor(), "/dev run --task touch --subprocess")
+
+    assert ok is True, data
+    assert data["subprocess"] is True
+    assert (tmp_path / "subprocess.txt").is_file()
+
+
 def test_nested_cmd_run_does_not_clear_registry(tmp_path, monkeypatch):
     _write_runfile(
         tmp_path,

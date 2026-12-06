@@ -347,8 +347,13 @@ def _run_task(
         event_sink=event_sink,
     )
 
-    from crivonansky.run.context import reset_active_context, set_active_context
+    from crivonansky.run.context import (
+        clear_cancel,
+        reset_active_context,
+        set_active_context,
+    )
 
+    clear_cancel()
     token = set_active_context(context)
     try:
         ok = task_def.run(context)

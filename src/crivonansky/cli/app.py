@@ -142,6 +142,7 @@ class MyCLIApp(App):
         Binding("ctrl+s", "save_output", "Salvar", show=False),
         Binding("f2", "scroll_end", "Fim do log", show=False),
         Binding("f4", "toggle_wrap", "Quebra de linha", show=False),
+        Binding("ctrl+x", "cancel_task", "Cancelar task", show=False),
     ]
 
     HISTORY_LIMIT = 300
@@ -444,6 +445,13 @@ class MyCLIApp(App):
             self._hide_dropdown()
 
     # ------------------------------------------------------------------ ações
+    def action_cancel_task(self) -> None:
+        """Solicita cancelamento da execução atual (checado entre tasks)."""
+        from crivonansky.run.context import cancel_run
+
+        cancel_run()
+        self._flash_status("cancelando execução...", style="yellow")
+
     def action_clear_output(self) -> None:
         self._clear_output()
 

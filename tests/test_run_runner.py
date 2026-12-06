@@ -8,7 +8,7 @@ import pytest
 
 from crivonansky.run import api
 from crivonansky.run.api import cmd, get_registry
-from crivonansky.run.context import RunContext
+from crivonansky.run.context import RunContext, cancel_run, clear_cancel
 from crivonansky.run.errors import CommandError, TaskCycleError, TaskTimeoutError
 from crivonansky.run.loader import load_runfile
 
@@ -279,6 +279,23 @@ def test_async_parallel(tmp_path, monkeypatch):
     assert _run("flow") is True
     assert (tmp_path / "a.txt").is_file()
     assert (tmp_path / "b.txt").is_file()
+
+
+def test_global_cancel_stops_next_task(tmp_path, monkeypatch):
+    _load(
+        tmp_path,
+        "from crivonansky.run import task\n\n"
+        "@task\n"
+        "def touch():\n"
+        "    open('touch.txt', 'w').write('x')\n",
+        monkeypatch,
+    )
+    cancel_run()
+    try:
+        with pytest.raises(Exception, match="cancelada"):
+            _run("touch")
+    finally:
+        clear_cancel()
 
 
 def test_cmd_failure_raises_by_default(monkeypatch):
