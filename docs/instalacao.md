@@ -2,359 +2,216 @@
 
 ## Requisitos
 
-- **Python 3.10+** (3.12/3.13 recomendados). O launcher procura `python`/`py` no PATH.
-- **Windows** para `/desktop` (área de trabalho virtual, tasks e métricas).
-- **Docker** opcional (`/docker`); **MySQL** opcional (`/db`).
-- `/web capture` usa Selenium; o backend do `/rag` é externo.
+- **Windows 10/11** (o instalador oficial é PowerShell).
+- **Internet** para baixar uv, Python, o wheel e os packs.
+- **Docker** opcional (`/docker`), **MySQL** opcional (`/db`), **Docker/MySQL**
+  para o mapper quando aplicável.
+- `/desktop` exige Windows; `/web capture` usa Selenium; o backend do `/rag` é
+  externo.
 
-O núcleo instala as dependências base sozinho na primeira execução. Packs declaram
-as próprias dependências.
+O usuário **não precisa ter Python nem uv**. O instalador provisiona os dois.
 
-## Baixar a release
+## Instalação do zero
 
-**https://github.com/ezequielrribeiro/cli-crivonansky/releases/latest**
-
-A release atual é a **v0.3.0**. Cada release publica 14 arquivos: o núcleo (wheel +
-sdist), o pacote portátil, o `Crivonansky.exe`, os 9 `.crivopack` (um por pack) e o
-`SHA256SUMS`.
-
-Pelo navegador, baixe o arquivo desejado. Pelo terminal (GitHub CLI), baixe tudo:
+Em um PowerShell:
 
 ```powershell
-gh release download v0.3.0 -R ezequielrribeiro/cli-crivonansky -D .\crivo-release
+irm https://github.com/ezequielrribeiro/cli-crivonansky/releases/latest/download/install.ps1 | iex
 ```
 
-Confira a integridade antes de usar:
+Ou, a partir de um bundle local:
 
 ```powershell
-cd .\crivo-release
-$line = Select-String SHA256SUMS -Pattern "crivonansky-0.3.0-portable.zip"
-(Get-FileHash .\crivonansky-0.3.0-portable.zip -Algorithm SHA256).Hash.ToLower() -eq `
-  $line.Line.Split(' ')[0]
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-## Canais
+O instalador:
 
-### 1. Pacote portátil (Windows)
+1. instala o **uv** (winget quando disponível; senão o instalador oficial);
+2. provisiona **Python 3.12**;
+3. baixa o **wheel** do núcleo e os `.crivopack` da release;
+4. instala o núcleo com `uv tool install` (com as dependências do mapper);
+5. adiciona o binário ao **PATH do usuário**;
+6. baixa e instala os packs;
+7. roda `crivonansky migrate`;
+8. integra a skill e o **MCP lite** nos agentes detectados;
+9. roda `crivonansky doctor`.
 
-Baixe `crivonansky-0.3.0-portable.zip` e extraia:
-
-```powershell
-Expand-Archive .\crivonansky-0.3.0-portable.zip -DestinationPath .\Crivonansky
-cd .\Crivonansky
-powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
-.\Crivonansky.exe
-```
-
-O zip contém:
-
-```
-Crivonansky.exe          # launcher (duplo clique)
-crivonansky.cmd          # alternativa via terminal
-mcp_server.py            # entrada do MCP (OpenCode etc.)
-setup.ps1                # cria .venv e prepara o /mapper
-requirements-portable.txt
-src/crivonansky/         # SDK
-packs/                   # fontes dos packs (descobertos por CRIVONANSKY_PACKS)
-```
-
-> O `.exe` é um **launcher**: exige **Python 3.10+** no PATH (`python`/`py`). O
-> `setup.ps1` cria `.venv\` e instala as dependências base + as do `/mapper`;
-> `crivonansky.cmd` e `Crivonansky.exe` passam a usar esse `.venv`
-> automaticamente.
-
-Sem `setup.ps1`, na primeira execução o Crivonansky:
-
-1. cria `%LOCALAPPDATA%\crivonansky` (config, runtime, packs e dados);
-2. copia o `crivonansky.example.json` para lá;
-3. cria `runtime\venv` e instala as dependências base;
-4. reabre a TUI já com tudo pronto.
-
-As execuções seguintes abrem direto (~1 s). Sem abrir a TUI:
-
-```powershell
-.\Crivonansky.exe --version
-.\Crivonansky.exe doctor
-```
-
-MCP (OpenCode), usando o `.venv` portátil:
-
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "servers": {
-      "crivonansky": {
-        "type": "local",
-        "command": [
-          "C:/caminho/Crivonansky/.venv/Scripts/python.exe",
-          "C:/caminho/Crivonansky/mcp_server.py"
-        ],
-        "protocol": "legacy",
-        "codemode": true
-      }
-    }
-  }
-}
-```
-
-O `/mapper` precisa de `sqlglot`/`pyperclip` no **interpretador do CLI** (não só
-no venv do pack). O `setup.ps1` e `/mapper install` cuidam disso; `code:*`
-funciona mesmo sem `sqlglot`, e `db:*` avisa quando falta.
-
-### Skill do OpenCode (checkout)
-
-O checkout versiona a skill de protocolo em
-`.opencode/skills/crivonansky/SKILL.md` (com `scripts/discover.ps1`). Ela descobre
-a distribuição em runtime (variáveis de ambiente, config do OpenCode e processo
-do MCP), verifica/inicia o servidor, resolve e cadastra o projeto no `/mapper` e
-aplica a política de escrita do MCP. Use `@crivonansky` no OpenCode; a skill
-`mapper` continua responsável pela navegação de código.
-
-A distribuição portátil não inclui `.opencode/`; a skill é para quem trabalha no
-checkout do repositório. Para usar em outro projeto, copie a pasta para
-`~/.config/opencode/skills/` ou aponte `skills` na config do OpenCode.
-
-Instalar um pack offline a partir dos `.crivopack` da release:
-
-```powershell
-.\Crivonansky.exe /pack install --ref .\crivo-release\docker-0.1.1.crivopack
-```
-
-Offline: defina `CRIVONANSKY_WHEELHOUSE` com uma pasta de wheels e o bootstrap
-instala com `--no-index`. Para pular o bootstrap: `--no-bootstrap` ou
-`CRIVONANSKY_NO_BOOTSTRAP=1`.
-
-### 2. Wheel (pip/pipx)
-
-```powershell
-python -m venv .crivo
-.\.crivo\Scripts\Activate.ps1
-pip install .\crivo-release\crivonansky-0.3.0-py3-none-any.whl
-crivo /help
-```
-
-Packs **não** são distribuídos em pip: instale pelo `.crivopack` (sem pip):
-
-```powershell
-crivo /pack install --ref .\crivo-release\docker-0.1.1.crivopack
-crivo /pack list
-crivo /pack doctor
-```
-
-### 3. Checkout (desenvolvimento)
-
-```powershell
-pip install -e ".[dev]"
-.\crivonansky.cmd
-```
-
-## Primeiros passos
-
-Com a TUI aberta:
-
-```text
-/help                 # comandos disponíveis + versão
-/pack list            # packs descobertos e a origem de cada um
-/pack doctor          # valida API, plataforma, config e duplicidade
-/docker env list      # depende de docker.environments na config
-/mapper install       # instala as deps do mapper no interpretador do CLI
-/clear                # limpa o log
-/quit                 # sai
-```
-
-Sem TUI (útil para scripts e CI):
+Abra um terminal novo e confira:
 
 ```powershell
 crivonansky --version
 crivonansky doctor
-crivonansky /pack list
-crivonansky docker env list      # o "/" inicial é opcional
 ```
+
+O binário fica no `uv tool bin` (`%USERPROFILE%\.local\bin`) e o comando
+`crivonansky` fica disponível no terminal.
+
+## Integração com agentes
+
+Esta versão suporta exatamente quatro agentes:
+
+| Agente | Skill (usuário) | MCP |
+|---|---|---|
+| OpenCode | `~/.config/opencode/skills/crivonansky` | `opencode.json[c]` |
+| Claude Code | `~/.claude/skills/crivonansky` | `~/.claude.json` |
+| Codex | `~/.agents/skills/crivonansky` | `~/.codex/config.toml` |
+| omp (oh-my-pi) | `~/.omp/agent/skills/crivonansky` | `~/.omp/agent/mcp.json` |
+
+O `setup` detecta os agentes presentes e instala a skill + MCP lite:
+
+```powershell
+crivonansky setup --agents auto --mcp lite
+```
+
+Opções:
+
+```text
+crivonansky setup --agents all
+crivonansky setup --agents opencode,claude
+crivonansky setup --agents codex --scope project --root .
+crivonansky setup --mcp full
+crivonansky setup --mcp off
+crivonansky setup --dry-run
+```
+
+Gerenciar só a skill:
+
+```text
+crivonansky skill install --agent auto
+crivonansky skill install --agent claude --scope user --force
+crivonansky skill list
+crivonansky skill remove --agent opencode
+```
+
+O **MCP lite** expõe `crivonansky_execute` e `crivonansky_help`. Use
+`--mcp full` para acrescentar o catálogo `commands` (com `summary=true` para
+economizar contexto). `--mcp off` remove o servidor; a skill continua
+funcionando via CLI.
+
+### Caminhos de projeto
+
+Para versionar a skill no repositório:
+
+```powershell
+crivonansky skill install --agent opencode,claude,codex,omp --scope project --root .
+```
+
+Isso grava `.opencode/skills`, `.claude/skills`, `.agents/skills` e
+`.omp/skills` na raiz informada.
+
+## Atualização
+
+```powershell
+crivonansky update --check
+crivonansky update --all
+crivonansky update --packs
+crivonansky update --core
+crivonansky update --rollback
+```
+
+- `--check` compara a versão atual com `release.json` e devolve `2` quando há
+  atualização.
+- `--all` atualiza núcleo, packs, skill e MCP; `state/workspace` é preservado.
+- `--rollback` volta **apenas para a versão imediatamente anterior**.
+- No Windows, o núcleo é substituído por um helper destacado; feche/reconecte o
+  agente ao final.
+
+O instalador também é idempotente:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Update
+```
+
+Se o PATH não atualizar na sessão, abra um terminal novo.
 
 ## Packs
 
 ```text
-/pack list
-/pack install --ref <wheel|.crivopack|diretório|git+URL> [--force] [--offline]
-/pack remove --name <comando> [--purge]
-/pack update --name <comando> | --all
-/pack doctor
+crivonansky /pack list
+crivonansky /pack install --ref <wheel|.crivopack|diretório|git+URL> [--force]
+crivonansky /pack update --all
+crivonansky /pack doctor
+crivonansky /pack remove --name <comando> [--purge]
 ```
 
-- `.crivopack` é um zip com `pack.json` + a package do pack; instala no store sem
-  pip e é o **único formato publicado na release**. `/pack install` também aceita
-  wheel/diretório/git localmente (desenvolvimento).
-- `--purge` também apaga os dados do pack em `state/workspace/<nome>`.
-- `/mapper` precisa das dependências (`sqlglot`, `pyperclip`) no interpretador
-  do CLI: `/mapper install` instala no `HostPython` e mantém
-  `state/packs/mapper/.venv` para `tools.python`/diagnóstico.
+Os packs são distribuídos como `.crivopack` (zip com `pack.json` + package).
+O `/mapper` precisa de `sqlglot`/`pyperclip` no interpretador do CLI; o
+instalador já inclui essas dependências no `uv tool install`.
 
 ## Desenvolver um pack
 
-Um pack é um pacote independente com `pyproject.toml` + `crivonansky-pack.json` +
-`src/crivonansky_pack_<nome>/`. O fluxo:
-
-1. **Scaffold** — cria manifesto, pyproject, entry point e um handler de exemplo:
+1. Trabalhe fora do pacote instalado (ex.: `~/crivonansky-packs`).
+2. Scaffold:
 
    ```text
-   /dev plugin --name meu-pack
+   crivonansky /dev plugin --name meu-pack --root ~/crivonansky-packs
    ```
 
-2. **Implementar** — edite `packs/meu-pack/src/crivonansky_pack_meu_pack/pack.py`
-   (subcomandos) e `handlers/`.
-
-3. **Testar em dev** — o `run.ps1` exporta `CRIVONANSKY_PACKS=packs`, então o pack
-   aparece em `/help` sem instalar. Para instalar no store:
+   Ou copie `assets/pack-template` da skill (quando `/dev` não estiver
+   instalado).
+3. Implemente `pack.py` e `handlers/`.
+4. Teste:
 
    ```text
-   /pack install --ref packs/meu-pack --force
-   /pack doctor
+   crivonansky /pack install --ref ~/crivonansky-packs/meu-pack --force
+   crivonansky /pack doctor
+   crivonansky /help
    ```
 
-4. **Gerar o `.crivopack`**:
+5. Gere o artefato:
 
    ```text
-   /dev pack --name meu-pack
-   # → packs/meu-pack/dist/meu-pack-0.1.0.crivopack
+   crivonansky /dev pack --name ~/crivonansky-packs/meu-pack
    ```
 
-   Sem TUI (funciona em qualquer versão):
+6. Distribua o `.crivopack`; instale com `/pack install --ref`.
 
-   ```powershell
-   python -m crivonansky.crivopack packs/meu-pack -o dist/meu-pack-0.1.0.crivopack
-   ```
-
-5. **Distribuir/instalar** em outra máquina:
-
-   ```text
-   /pack install --ref dist/meu-pack-0.1.0.crivopack
-   ```
-
-6. **Nova versão** — mude `version` em `pyproject.toml` **e** em
-   `crivonansky-pack.json` (o `.crivopack` lê o json), gere de novo e instale com
-   `--force`.
-
-7. **Remover** — `/pack remove --name meu-pack [--purge]` (`--purge` apaga também
-   `state/workspace/meu-pack`).
-
-> O `.crivopack` não resolve dependências: se o pack usar bibliotecas extras,
-> instale-as no interpretador (ou mantenha um venv próprio, como o `/mapper` faz em
-> `state/packs/mapper/.venv`). Declare-as em `pyproject.toml` para documentação.
->
-> A partir do `v0.1.1`, `/dev pack`, `/dev venv` e `runtime: "venv"` estão
-> incluídos na release. No checkout, `pip install -e ".[dev]"` habilita tudo.
->
-> O `.crivopack` inclui os arquivos de apoio da raiz do pack (`requirements.txt`,
-> `install.ps1`, `README.md`), então o venv é reproduzível na máquina de destino.
-
-### Pack com venv próprio
-
-Quando o pack precisa de dependências isoladas (ex.: `sqlglot`, `selenium`), declare
-um runtime próprio:
-
-```json
-{
-  "command": "meu-pack",
-  "runtime": "venv",
-  "requirements": "requirements.txt"
-}
-```
-
-- O `/pack install` cria `state/packs/<nome>/venv` e instala o `requirements.txt` do
-  pacote (que vai dentro do `.crivopack`). `--no-deps` pula a etapa; `--offline` usa
-  o `CRIVONANSKY_WHEELHOUSE`.
-- O venv fica **fora** do pacote (que é read-only) e é identificado pelo comando, não
-  pela versão.
-- Em desenvolvimento:
-
-  ```text
-  /dev plugin --name meu-pack --venv    # scaffold já com requirements.txt/runtime
-  /dev venv --name packs/meu-pack       # cria/atualiza o venv
-  /dev venv --name packs/meu-pack --force
-  ```
-
-- No handler, rode subprocessos com o interpretador do pack:
-
-  ```python
-  import subprocess
-  from crivonansky.api import pack_python
-
-  subprocess.run([pack_python("meu-pack"), "-m", "meu_tool"], check=True)
-  ```
-
-- `/pack doctor` acusa venv ausente ou desatualizado (o marker compara o hash do
-  `requirements.txt`).
-- `/pack remove --name meu-pack` apaga o venv junto; `--purge` apaga também
-  `state/workspace/meu-pack`.
-- Se a criação do venv falhar durante o `/pack install`, a instalação é desfeita para
-  não deixar o pack pela metade.
-
-| Situação | Comportamento |
-|---|---|
-| `/pack install` de um pack `runtime=venv` | cria o venv e instala o `requirements.txt`; falha desfaz a instalação |
-| `--no-deps` | instala o pack sem criar o venv (você gerencia) |
-| `--offline` | pip com `--no-index --find-links $CRIVONANSKY_WHEELHOUSE` |
-| `requirements.txt` mudou | `/pack doctor` acusa venv desatualizado; `/dev venv --force` ou `/pack install --force` |
-| `/pack remove` | remove o venv do store (`--purge` remove também `state/workspace/<nome>`) |
-| pack instalado por pip com `runtime=venv` | não suportado de propósito: venv por pack é para `.crivopack` |
-
-> O `/mapper` usa um venv próprio semelhante, mas com instalador específico
-> (`install.ps1`) por causa da fixture e do `tools.python`. Para packs novos, use
-> `runtime: "venv"` + `pack_python()`.
+O contrato completo está em
+`src/crivonansky/skills/crivonansky/references/plugin-development.md`.
 
 ## Onde ficam os dados
 
-Tudo em `state_dir()` = `%LOCALAPPDATA%\crivonansky` (ou `CRIVONANSKY_HOME`):
+`state_dir()` = `%LOCALAPPDATA%\crivonansky` (ou `CRIVONANSKY_HOME`):
 
 | Caminho | Conteúdo |
 |---|---|
-| `crivonansky.json` | config efetiva (criada pelo `migrate`) |
-| `crivonansky.local.json` | overlay da máquina (paths, containers) |
-| `runtime/venv` | dependências base do núcleo |
-| `packs/<nome>` | packs instalados via `/pack install` (store) |
-| `workspace/<pack>` | dados: knowledge, runs, logs, graph.sqlite, fila do watcher |
+| `crivonansky.json` | config efetiva |
+| `crivonansky.local.json` | overlay da máquina |
+| `packs/<nome>` | packs instalados |
+| `workspace/<pack>` | knowledge, runs, logs e graph.sqlite |
+| `updates/` | manifesto, wheel/packs baixados e versão anterior |
+| `agents.json` | skill instalada por agente |
 
-O pacote instalado é **read-only**; nada é escrito dentro dele.
-
-## Configuração
-
-- `crivonansky migrate` copia o `crivonansky.example.json` do SDK e mescla configs
-  antigas (raiz do repositório) e workspaces legados. É idempotente
-  (`--dry-run`, `--force`, `--quiet`, `--repo`).
-- Precedência: `--config` → `CRIVONANSKY_CONFIG` → `state_dir()/crivonansky.json`.
-- Variáveis: `CRIVONANSKY_HOME`, `CRIVONANSKY_PACKS`, `CRIVONANSKY_PYTHON`,
-  `CRIVONANSKY_WHEELHOUSE`, `CRIVONANSKY_NO_BOOTSTRAP`.
+O pacote instalado é read-only.
 
 ## Diagnóstico
 
 ```powershell
-crivonansky doctor          # python, state dir, config, packs, runtime, deps
+crivonansky doctor
 crivonansky doctor --json
-crivonansky --version
+uv --version
+uv tool list
+uv tool dir --bin
 ```
 
-## Atualização e rollback
+Problemas comuns:
 
-| Ação | Como |
+| Sintoma | Ação |
 |---|---|
-| Atualizar um pack | `/pack update --name <comando>` (reinstala da origem gravada) ou pip |
-| Atualizar o núcleo | `pip install --upgrade` / substituir o zip portátil |
-| Reverter o núcleo | instale o wheel da release anterior (`pip install <caminho>/crivonansky-<versão>.whl`) ou restaure o zip anterior |
-| Reverter um pack | `/pack remove --name <x>` e instalar a versão anterior |
-| Preservar dados | faça backup de `state_dir()/workspace` antes |
-| Remover tudo | apague `state_dir()` (config, runtime, packs e dados) |
-
-As tags `w1-sdk` … `w7-release` marcam as ondas de migração; cada uma foi validada
-com a suíte completa (600+ testes) e um smoke do wheel.
+| `crivonansky` não encontrado | abra terminal novo; confira o PATH do usuário |
+| `uv` ausente | rode `install.ps1` novamente |
+| MCP não conecta | `crivonansky-mcp --selftest`; reconecte o agente |
+| Mapper sem `db:*` | falta `sqlglot`; rode `/mapper install` |
+| Update travado no Windows | feche o MCP/CLI e rode `install.ps1 -Update` |
 
 ## Release (mantenedores)
 
 ```powershell
-python scripts/release.py --clean --exe --portable
+uv sync --extra dev
+uv run python -m pytest tests -q
+uv run python scripts/release.py --clean
 ```
 
-Gera em `dist/`: sdist e wheel do núcleo, wheel + `.crivopack` de cada pack,
-`Crivonansky.exe`, `crivonansky-<versão>-portable.zip` e `SHA256SUMS`.
-O workflow `.github/workflows/release.yml` roda o mesmo em tags `v*` e publica no
-GitHub Releases.
+Gera em `dist/`: wheel + sdist, os `.crivopack`, `install.ps1`, `release.json`
+e `SHA256SUMS`. O workflow `.github/workflows/release.yml` publica em tags `v*`.

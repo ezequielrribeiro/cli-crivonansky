@@ -14,20 +14,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          version: "latest"
+
+      - name: Provisionar Python
+        run: uv python install 3.12
 
       - name: Instalar dependências
-        run: pip install -e ".[dev,exe]"
+        run: uv sync --extra dev --python 3.12
 
       - name: Testes
-        run: python -m pytest tests -q
+        run: uv run --python 3.12 python -m pytest tests -q
 
       - name: Montar artefatos
-        run: python scripts/release.py --clean --exe --portable
+        run: uv run --python 3.12 python scripts/release.py --clean
 
       - name: Publicar release
         shell: pwsh

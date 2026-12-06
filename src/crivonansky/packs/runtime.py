@@ -1,4 +1,4 @@
-"""Venv de runtime por pack (isolado em ``state/packs/<command>/venv``).
+"""Venv de runtime por pack (``state/packs/<command>/venv``), criado com uv.
 
 Um pack declara ``runtime: "venv"`` e um ``requirements.txt``. O ``/pack install``
 cria o venv; os handlers usam :func:`pack_python` para rodar subprocessos com o
@@ -11,12 +11,11 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
 
-from crivonansky import paths
+from crivonansky import paths, uv
 from crivonansky.bootstrap.runtime import BootstrapError
 
 MARKER = "runtime.json"
@@ -78,22 +77,6 @@ def status(command: str, requirements: str | Path | None = None) -> dict:
     }
 
 
-def _run(command: list[str], what: str) -> None:
-    try:
-        process = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-    except OSError as exc:
-        raise BootstrapError(f"falha ao {what}: {exc}") from exc
-    if process.returncode != 0:
-        detail = (process.stderr or process.stdout or "").strip()[-1200:]
-        raise BootstrapError(f"falha ao {what}: {detail}")
-
-
 def create_venv(
     command: str,
     requirements: str | Path | None,
@@ -101,32 +84,24 @@ def create_venv(
     python: str | None = None,
     offline: bool = False,
 ) -> Path:
-    """Cria o venv de forma atômica e instala o ``requirements.txt``."""
+    """Cria o venv de forma atômica e instala o ``requirements.txt`` com uv."""
     target = venv_dir(command)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(f"venv.tmp-{os.getpid()}")
     shutil.rmtree(tmp, ignore_errors=True)
     base = python or sys.executable
     try:
-        _run([base, "-m", "venv", str(tmp)], f"criar o venv do /{command}")
-        pip = [
-            str(tmp / ("Scripts" if os.name == "nt" else "bin")
-                / ("python.exe" if os.name == "nt" else "python")),
-            "-m",
-            "pip",
-            "install",
-            "--disable-pip-version-check",
-        ]
+        uv.venv(tmp, python=base)
         path = Path(requirements) if requirements else None
         if path is not None and path.is_file():
-            install = pip + ["-r", str(path)]
             wheelhouse = os.environ.get(ENV_WHEELHOUSE)
-            if offline:
-                install = pip + ["--no-index"]
-                if wheelhouse:
-                    install += ["--find-links", wheelhouse]
-                install += ["-r", str(path)]
-            _run(install, f"instalar as dependências do /{command}")
+            uv.pip_install(
+                tmp / ("Scripts" if os.name == "nt" else "bin")
+                / ("python.exe" if os.name == "nt" else "python"),
+                path,
+                offline=offline,
+                wheelhouse=wheelhouse,
+            )
         if target.exists():
             shutil.rmtree(target)
         tmp.replace(target)
@@ -139,6 +114,7 @@ def create_venv(
         "requirements": str(requirements) if requirements else "",
         "requirements_sha": requirements_fingerprint(requirements),
         "python": sys.version.split()[0],
+        "uv": uv.version(),
         "created_at": int(time.time()),
     }
     marker_path(command).write_text(
@@ -158,9 +134,10 @@ def ensure_venv(
     """Garante o venv do pack; reutiliza quando o marker está atualizado."""
     if not force and current(command, requirements):
         return venv_dir(command)
-    return create_venv(
-        command, requirements, python=python, offline=offline
-    )
+    try:
+        return create_venv(command, requirements, python=python, offline=offline)
+    except uv.UvError as exc:
+        raise BootstrapError(f"falha ao preparar o venv do /{command}: {exc}") from exc
 
 
 def remove_venv(command: str) -> None:

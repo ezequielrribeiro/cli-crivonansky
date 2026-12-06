@@ -3,7 +3,7 @@
 Concentra instalação, preparação da base de conhecimento e diagnóstico.
 Tudo fica dentro de ``commands/complements/mapper``:
 
-* ``.venv``        - dependências Python do plugin
+* ``venv``         - dependências Python do plugin
 * ``workspace``    - mapper.yaml (ou harness.yaml legado), knowledge/ e runs/
 * ``fixture``      - exemplo-locadora (RotaCar)
 
@@ -83,7 +83,7 @@ def config_info(config_path_arg: str | None = None, project: str | None = None) 
         "config": resolve_config(config_path_arg) or str(config_path(PLUGIN_ROOT)),
         "workspace": str(workspace),
         "fixture": str(FIXTURE_ROOT),
-        "venv": str(paths.packs_store_dir() / "mapper" / ".venv"),
+        "venv": str(paths.packs_store_dir() / "mapper" / "venv"),
     }
     if project:
         info["project"] = str(project)

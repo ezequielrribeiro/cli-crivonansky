@@ -21,7 +21,7 @@ def page_to_markdown(
         from markdownify import markdownify as md
     except ImportError as exc:
         raise RuntimeError(
-            "conversão HTML→Markdown exige 'pip install -r requirements-web.txt'"
+            "conversão HTML→Markdown exige 'uv pip install -r requirements-web.txt'"
         ) from exc
 
     soup = BeautifulSoup(html or "", "html.parser")

@@ -25,47 +25,75 @@ Framework de CLI extensível com interface TUI (Terminal User Interface) baseada
 
 ## Requisitos
 
-- Python 3.10+
-- pip
+- **Windows 10/11** para o instalador oficial.
+- **uv** e **Python 3.12** são provisionados pelo instalador.
+- Docker/MySQL são opcionais; `/desktop` exige Windows.
 
 ## Instalação
 
-```bash
-cd crivonansky
+Em um PowerShell:
 
-# núcleo + ambiente de desenvolvimento/testes
-pip install -e ".[dev]"
-
-# packs: cada um declara as próprias dependências
-pip install ./packs/docker ./packs/web ./packs/mapper
+```powershell
+irm https://github.com/ezequielrribeiro/cli-crivonansky/releases/latest/download/install.ps1 | iex
 ```
 
-Cada pack é um projeto independente em `packs/<nome>/` (com `pyproject.toml` e entry
-point `crivonansky.packs`). Para instalar sem pip, use `/pack install --ref packs/<nome>`
-(store em `state/packs`). O `/mapper` mantém um venv de runtime próprio
-(`state/packs/mapper/.venv`) criado por `/mapper install`; o `/rag` é apenas um cliente
-HTTP (stdlib) e o backend `local-rag-system` mantém venv próprio.
+O instalador baixa o uv, provisiona Python, instala o wheel com `uv tool install`,
+instala os packs, deixa `crivonansky` no PATH e integra a skill + MCP lite nos
+quatro agentes suportados. Abra um terminal novo e rode:
+
+```powershell
+crivonansky --version
+crivonansky doctor
+```
+
+Para instalar a partir de um bundle local, use
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`.
+
+## Integração com agentes
+
+```text
+crivonansky setup --agents auto --mcp lite
+crivonansky skill install --agent auto
+crivonansky skill list
+```
+
+Suportados nesta versão: OpenCode, Claude Code, Codex e omp (oh-my-pi). O MCP lite
+expõe `crivonansky_execute` + `crivonansky_help`; `--mcp full` acrescenta o
+catálogo, `--mcp off` remove o servidor.
 
 ## Distribuição
 
 A versão publicada está em
 [github.com/ezequielrribeiro/cli-crivonansky/releases](https://github.com/ezequielrribeiro/cli-crivonansky/releases):
-pacote portátil, `Crivonansky.exe`, wheel/sdist do núcleo, os 9 `.crivopack` (os
-packs não são publicados em pip) e `SHA256SUMS`.
+wheel/sdist do núcleo, os `.crivopack` (packs não vão para pip), `install.ps1`,
+`release.json` e `SHA256SUMS`. O pacote portátil e o `Crivonansky.exe` stub foram
+descontinuados.
 
-`python scripts/release.py --clean --exe --portable` monta a mesma matriz em `dist/`;
-o workflow de release publica em tags `v*`. Guia completo (download, instalação,
-packs, dados, atualização e rollback) em
+```powershell
+uv run python scripts/release.py --clean
+```
+
+O workflow de release publica em tags `v*`. Guia completo em
 [`docs/instalacao.md`](docs/instalacao.md).
+
+## Atualização
+
+```powershell
+crivonansky update --check
+crivonansky update --all
+crivonansky update --rollback
+```
+
+`--all` atualiza núcleo, packs, skill e MCP; `--rollback` volta apenas à versão
+imediatamente anterior. No Windows, o núcleo é trocado por um helper destacado.
 
 Para criar um pack próprio: `/dev plugin --name <nome>` gera o pacote e
-`/dev pack --name <nome>` gera o `.crivopack`. Passo a passo em
-[`docs/instalacao.md`](docs/instalacao.md).
+`/dev pack --name <nome>` gera o `.crivopack`.
 
 ## Desenvolvimento
 
-- **Núcleo**: `pip install -e ".[dev]"`, `.\run.ps1` (ou `crivo`) e
-  `python -m pytest tests -q`.
+- **Núcleo**: `uv sync --extra dev`, `.\run.ps1` (ou `crivo`) e
+  `uv run python -m pytest tests -q`.
 - **Pack novo**: `/dev plugin --name meu-pack [--venv]`; teste com
   `/pack install --ref packs/meu-pack` ou pelo `CRIVONANSKY_PACKS`.
 - **Venv próprio**: declare `runtime: "venv"` + `requirements.txt`; `/dev venv
@@ -84,10 +112,8 @@ python -m crivonansky
 Na primeira execução, `crivonansky migrate` copia o `crivonansky.example.json` para o
 state dir (`%LOCALAPPDATA%\crivonansky` no Windows) e mescla o overlay local.
 
-Atalhos: `crivonansky.cmd` / `crivonansky.ps1` (checkout) e `Crivonansky.exe`
-(`scripts/build_exe.ps1`). Se as dependências base não estiverem no interpretador, o
-bootstrap cria `state/runtime/venv`, instala e re-executa sozinho
-(`--no-bootstrap` desliga). Diagnóstico: `python -m crivonansky doctor`.
+No checkout, `crivonansky.cmd`/`crivonansky.ps1` usam o `.venv` criado por
+`uv sync`. Diagnóstico: `crivonansky doctor`.
 
 ### Atalhos da TUI
 
@@ -362,7 +388,7 @@ crivonansky/
 │   ├── parser.py          # Parsing de entrada (shlex)
 │   ├── executor.py        # Orquestração (captura stdout)
 │   ├── loader.py          # Carga dinâmica de plugins
-│   ├── bootstrap.py       # build_executor() — wiring comum (TUI/API)
+│   ├── factory.py         # build_executor() — wiring comum (TUI/API)
 │   ├── packs/             # Infra dos packs (manifest, dispatch, registry, config, helpers)
 │   └── run/               # Task runner (gulp.js-style)
 │       ├── __init__.py    # Re-exports públicos
@@ -398,9 +424,11 @@ crivonansky/
 │   ├── llm/               # /llm send
 │   ├── rag/               # /rag list|import|sync|search|serve|ask
 │   └── watcher/           # /watcher list|clip|folder|run
-├── .opencode/skills/      # skills do OpenCode versionadas no projeto
-│   └── crivonansky/       # protocolo do CLI/MCP (SKILL.md + scripts)
-├── mcp_server.py          # shim do servidor MCP (comando do OpenCode)
+├── .opencode/skills/      # cópia da skill para o checkout
+│   └── crivonansky/       # SKILL.md + references + scripts
+├── install.ps1            # instalador/atualizador Windows (uv + wheel + packs)
+├── release.json           # manifesto gerado na release
+├── mcp_server.py          # shim de dev do MCP (entry point: crivonansky-mcp)
 ├── api_server.py          # API REST (FastAPI)
 ├── runfile.py             # Tasks do usuário (opcional)
 ├── pyproject.toml         # dist do núcleo + extra [dev]
@@ -518,28 +546,24 @@ curl -X POST http://127.0.0.1:8000/execute \
 | `404` | Comando inexistente |
 | `408` | Timeout excedido |
 
-Note que cada requisição cria um executor **novo** (via `core/bootstrap.py:build_executor()`), garantindo isolamento de estado entre requisições concorrentes.
+Note que cada requisição cria um executor **novo** (via `crivonansky/factory.py:build_executor()`), garantindo isolamento de estado entre requisições concorrentes.
 
 ---
 
 ## MCP (OpenCode)
 
-O `mcp_server.py` é uma fachada fina do servidor **MCP stdio** nativo
-(`core/mcp/`), sem dependências externas. Ele insere `src/` no `sys.path` e
-exporta `PYTHONPATH`/`CRIVONANSKY_PACKS` para os subprocessos do CLI, então
-funciona tanto no checkout quanto na distribuição portátil. Expõe **todos** os
-comandos do registry por três ferramentas genéricas e chama o CLI por
-subprocesso:
+O entry point instalado é `crivonansky-mcp` (`crivonansky.mcp.server:main`).
+O padrão é **lite**: `crivonansky_help` e `crivonansky_execute`. `--full`
+acrescenta `crivonansky_commands` e os atalhos `crivonansky_map_*`; o catálogo
+aceita `summary=true` para economizar contexto.
 
 | Ferramenta | Função |
 |---|---|
-| `crivonansky_commands` | lista packs, subcomandos, ações, opções e intent |
 | `crivonansky_help` | ajuda de um comando (`/docker env list`) |
 | `crivonansky_execute` | executa uma linha ou `{command, args, params}` |
+| `crivonansky_commands` | catálogo completo (somente `--full`) |
 
-Atalhos declarativos podem ser criados em `mcp.shortcuts` (ex.: `brief` vira
-`crivonansky_brief`). As restrições são globais, na seção `mcp` do
-`crivonansky.json`:
+As restrições são globais, na seção `mcp` do `crivonansky.json`:
 
 ```json
 "mcp": {
@@ -571,20 +595,16 @@ Exemplo de configuração (`.opencode/opencode.jsonc`):
     "servers": {
       "crivonansky": {
         "type": "local",
-        "command": ["C:/projetos/cli-crivonansky/.venv/Scripts/python.exe",
-                    "C:/projetos/cli-crivonansky/mcp_server.py"],
-        "cwd": "C:/projetos/cli-crivonansky",
-        "codemode": true
+        "command": ["C:/Users/<voce>/.local/bin/crivonansky-mcp.exe", "--lite"],
+        "enabled": true
       }
     }
   }
 }
 ```
 
-Na distribuição portátil, aponte para `<portátil>\.venv\Scripts\python.exe` e
-`<portátil>\mcp_server.py`. Se o servidor 0.2.0+ for usado por um cliente que
-sonda o protocolo novo, acrescente `"protocol": "legacy"` para evitar a
-sondagem (o servidor fala o handshake clássico).
+O `crivonansky setup` gera essa configuração automaticamente para os quatro
+agentes suportados. `--full` troca para o modo completo; `--mcp off` remove.
 
 - Leituras rodam direto; `write` exige `mcp.allow_write` (ou
   `CRIVONANSKY_ALLOW_WRITE=1`); `destructive` exige `mcp.allow_destructive`.
@@ -592,26 +612,25 @@ sondagem (o servidor fala o handshake clássico).
   nunca executam por configuração de pack.
 - O MCP adiciona `--no-clipboard` só em subcomandos que o declaram (ou
   passthrough), então não sobrescreve a área de transferência por engano.
-- Variáveis: `CRIVONANSKY_PYTHON`, `CRIVONANSKY_CLI`, `CRIVONANSKY_CWD`,
-  `CRIVONANSKY_TIMEOUT`, `CRIVONANSKY_MAX_CHARS`, `CRIVONANSKY_ALLOW_WRITE`,
+- Variáveis: `CRIVONANSKY_CLI`, `CRIVONANSKY_CWD`, `CRIVONANSKY_TIMEOUT`,
+  `CRIVONANSKY_MAX_CHARS`, `CRIVONANSKY_ALLOW_WRITE`,
   `CRIVONANSKY_ALLOW_DESTRUCTIVE`, `CRIVONANSKY_MCP_DEBUG`.
-- Teste sem cliente: `python mcp_server.py --selftest`.
+- Teste sem cliente: `crivonansky-mcp --selftest`.
 
-### Skill do OpenCode (`crivonansky`)
+### Skill (`crivonansky`)
 
-O repositório versiona a skill de protocolo em
-[`.opencode/skills/crivonansky/SKILL.md`](.opencode/skills/crivonansky/SKILL.md).
-Ela orienta o agente a descobrir a instalação em runtime (variáveis de ambiente,
-config do OpenCode e processo do MCP), verificar/iniciar o servidor, resolver e
-cadastrar o projeto no `/mapper`, respeitar a política
-`read`/`write`/`destructive`/`denied` e operar os packs por
-`crivonansky_commands`, `crivonansky_help`, `crivonansky_execute` e pelos
-atalhos `crivonansky_map_*`.
+A fonte canônica fica em
+[`src/crivonansky/skills/crivonansky`](src/crivonansky/skills/crivonansky); o
+checkout mantém uma cópia em
+[`.opencode/skills/crivonansky`](.opencode/skills/crivonansky). A skill ensina o
+agente a descobrir a instalação em runtime, operar o CLI, resolver o projeto do
+`/mapper`, respeitar a política `read`/`write`/`destructive`/`denied` e criar
+packs. `crivonansky setup` instala nos agentes suportados.
 
 O script
-[`scripts/discover.ps1`](.opencode/skills/crivonansky/scripts/discover.ps1)
-devolve em JSON a raiz, o Python, o `mcp_server.py`, o diretório de estado, a
-config e o status do MCP, sem caminho fixo.
+[`scripts/discover.py`](.opencode/skills/crivonansky/scripts/discover.py)
+devolve em JSON a raiz, o Python, o CLI, o `crivonansky-mcp`, o diretório de
+estado e a config, sem caminho fixo.
 
 No OpenCode, use `@crivonansky` ou deixe a skill ser carregada automaticamente
 quando a tarefa envolver o CLI, os packs ou o MCP. A skill `mapper` continua

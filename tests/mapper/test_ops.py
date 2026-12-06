@@ -246,7 +246,7 @@ def test_real_template_workspace_is_outside_the_plugin():
 
     assert data["workspace"] == config_template.STATE_WORKSPACE.as_posix()
     assert not data["workspace"].startswith(config_template.PLUGIN_ROOT.as_posix())
-    assert data["tools"]["python"].endswith("/.venv/Scripts/python.exe")
+    assert data["tools"]["python"].endswith("/venv/Scripts/python.exe")
 
 
 def test_write_config_force_preserves_projects(tmp_path, monkeypatch):

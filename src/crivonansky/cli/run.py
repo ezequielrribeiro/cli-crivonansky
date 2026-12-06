@@ -1,4 +1,3 @@
-import os
 import sys
 
 
@@ -39,10 +38,6 @@ def main(argv: list[str] | None = None) -> None:
         print(f"crivonansky {__version__}")
         raise SystemExit(0)
 
-    if "--no-bootstrap" in argv:
-        argv = [item for item in argv if item != "--no-bootstrap"]
-        os.environ["CRIVONANSKY_NO_BOOTSTRAP"] = "1"
-
     from crivonansky.bootstrap import BootstrapError, ensure_runtime
 
     try:
@@ -53,7 +48,12 @@ def main(argv: list[str] | None = None) -> None:
 
     from crivonansky import paths
 
-    if not paths.config_file().is_file():
+    if not paths.config_file().is_file() and argv[:1] not in (
+        ["setup"],
+        ["skill"],
+        ["update"],
+        ["mcp"],
+    ):
         from crivonansky import migrate
 
         migrate.run(["--quiet"])
@@ -67,6 +67,26 @@ def main(argv: list[str] | None = None) -> None:
         from crivonansky import doctor
 
         raise SystemExit(doctor.run(argv[1:]))
+
+    if argv[:1] == ["setup"]:
+        from crivonansky.integration.setup_cmd import setup
+
+        raise SystemExit(setup(argv[1:]))
+
+    if argv[:1] == ["skill"]:
+        from crivonansky.integration.setup_cmd import skill
+
+        raise SystemExit(skill(argv[1:]))
+
+    if argv[:1] == ["mcp"]:
+        from crivonansky.integration.setup_cmd import mcp
+
+        raise SystemExit(mcp(argv[1:]))
+
+    if argv[:1] == ["update"]:
+        from crivonansky import update as update_cmd
+
+        raise SystemExit(update_cmd.run(argv[1:]))
 
     if argv:
         raise SystemExit(_run_non_interactive(argv))

@@ -1,0 +1,11 @@
+{
+  "command": "__NAME__",
+  "package": "__PKG__",
+  "entry": "__PKG__.pack:PACK",
+  "api": ">=2,<3",
+  "version": "0.1.0",
+  "description": "Descreva o que este pack faz",
+  "runtime": "",
+  "requirements": "requirements.txt",
+  "source_root": "src"
+}

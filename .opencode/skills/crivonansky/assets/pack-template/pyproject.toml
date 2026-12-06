@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crivonansky-pack-__NAME__"
+version = "0.1.0"
+description = "Descreva o que este pack faz"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.entry-points."crivonansky.packs"]
+__NAME__ = "__PKG__.pack:PACK"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.crivonansky]
+command = "__NAME__"
+description = "Descreva o que este pack faz"
+api = ">=2,<3"
+runtime = ""
+source_root = "src"
